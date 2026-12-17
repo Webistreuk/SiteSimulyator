@@ -1,0 +1,152 @@
+{% extends "game/base.html" %}
+{% block title %}Лента мира{% endblock %}
+{% block extra_css %}
+<style>
+    .world-layout { display: grid; grid-template-columns: 1fr 280px; gap: 24px; }
+    @media (max-width: 900px) { .world-layout { grid-template-columns: 1fr; } }
+
+    .feed-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; display: flex; gap: 14px; align-items: flex-start; transition: 0.2s; }
+    .feed-item:hover { border-color: var(--accent); }
+    .feed-icon { font-size: 22px; flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; background: rgba(108,92,231,0.15); display: flex; align-items: center; justify-content: center; }
+    .feed-body { flex: 1; }
+    .feed-title { font-weight: 700; font-size: 14px; margin-bottom: 2px; }
+    .feed-text { color: var(--text-muted); font-size: 12px; }
+    .feed-time { color: var(--text-muted); font-size: 11px; margin-top: 4px; }
+    .feed-link { color: var(--accent); text-decoration: none; font-size: 12px; font-weight: 700; margin-left: auto; white-space: nowrap; align-self: center; }
+    .feed-empty { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .feed-empty .icon { font-size: 56px; opacity: 0.3; margin-bottom: 12px; }
+
+    .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+    .filter-bar a { padding: 6px 12px; border-radius: 8px; background: transparent; border: 1px solid var(--border); color: var(--text-muted); font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; text-decoration: none; }
+    .filter-bar a:hover { color: var(--text-main); }
+    .filter-bar a.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .sidebar-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .sidebar-panel h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 12px; font-weight: 700; }
+    .sidebar-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; gap: 8px; }
+    .sidebar-row:last-child { border-bottom: none; }
+    .sidebar-row .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sidebar-row .val { font-weight: 800; color: var(--accent); white-space: nowrap; }
+    .sidebar-row .val.money { color: #fdcb6e; }
+    .sidebar-empty { font-size: 12px; color: var(--text-muted); text-align: center; padding: 12px 0; }
+
+    .war-side { flex: 1; text-align: center; }
+    .war-side .name { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+    .war-side .score { font-size: 16px; font-weight: 800; color: var(--accent); }
+    .war-vs { font-size: 10px; font-weight: 800; color: #ff4757; padding: 0 4px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>🌍 Лента мира</h1>
+        <div class="subtitle">Что происходит в OSA прямо сейчас</div>
+    </div>
+
+    <div class="world-layout">
+        <main>
+            <div class="filter-bar">
+                <a href="?" class="{% if not kind_filter %}active{% endif %}">Все</a>
+                {% for k in kinds %}
+                <a href="?kind={{ k }}" class="{% if kind_filter == k %}active{% endif %}">
+                    {% if k == 'war' %}⚔️ Войны
+                    {% elif k == 'hack' %}🕶️ Взломы
+                    {% elif k == 'sale' %}💰 Продажи
+                    {% elif k == 'alliance' %}🤝 Альянсы
+                    {% elif k == 'auction' %}🎯 Аукционы
+                    {% elif k == 'order' %}📋 Заказы
+                    {% elif k == 'rental' %}🏠 Аренда
+                    {% elif k == 'invest' %}💼 Инвестиции
+                    {% elif k == 'treaty' %}📜 Договоры
+                    {% else %}📢 {{ k }}{% endif %}
+                </a>
+                {% endfor %}
+            </div>
+
+            {% for e in events %}
+            <div class="feed-item">
+                <div class="feed-icon">
+                    {% if e.kind == 'war' %}⚔️
+                    {% elif e.kind == 'hack' %}🕶️
+                    {% elif e.kind == 'sale' %}💰
+                    {% elif e.kind == 'alliance' %}🤝
+                    {% elif e.kind == 'auction' %}🎯
+                    {% elif e.kind == 'order' %}📋
+                    {% elif e.kind == 'rental' %}🏠
+                    {% elif e.kind == 'invest' %}💼
+                    {% elif e.kind == 'treaty' %}📜
+                    {% else %}📢{% endif %}
+                </div>
+                <div class="feed-body">
+                    <div class="feed-title">{{ e.title }}</div>
+                    {% if e.body %}<div class="feed-text">{{ e.body }}</div>{% endif %}
+                    <div class="feed-time">{{ e.created_at|date:"d.m.Y H:i" }}</div>
+                </div>
+                {% if e.link %}<a href="{{ e.link }}" class="feed-link">Открыть →</a>{% endif %}
+            </div>
+            {% empty %}
+            <div class="feed-empty">
+                <div class="icon">🌍</div>
+                <div>{% if kind_filter %}Событий этого типа нет{% else %}Событий пока нет{% endif %}</div>
+            </div>
+            {% endfor %}
+        </main>
+
+        <aside>
+            <div class="sidebar-panel">
+                <h3>🏆 Топ по трафику</h3>
+                {% for s in trending_sites %}
+                <div class="sidebar-row">
+                    <div class="name">{{ forloop.counter }}. {{ s.title }}</div>
+                    <div class="val">{{ s.traffic }}</div>
+                </div>
+                {% empty %}
+                <div class="sidebar-empty">Пока пусто</div>
+                {% endfor %}
+            </div>
+
+            <div class="sidebar-panel">
+                <h3>⚔️ Активные войны</h3>
+                {% for w in active_wars %}
+                <div class="sidebar-row" style="flex-direction: column; gap: 4px;">
+                    <div style="display: flex; width: 100%; align-items: center; gap: 4px;">
+                        <div class="war-side">
+                            <div class="name">{{ w.alliance_a.name }}</div>
+                            <div class="score">+{{ w.score_a }}</div>
+                        </div>
+                        <div class="war-vs">VS</div>
+                        <div class="war-side">
+                            <div class="name">{{ w.alliance_b.name }}</div>
+                            <div class="score">+{{ w.score_b }}</div>
+                        </div>
+                    </div>
+                    <div style="font-size: 10px; color: var(--text-muted);">до {{ w.ends_at|date:"d.m H:i" }}</div>
+                </div>
+                {% empty %}
+                <div class="sidebar-empty">Сейчас войн нет</div>
+                {% endfor %}
+            </div>
+
+            <div class="sidebar-panel">
+                <h3>⚔️ Рейтинг альянсов</h3>
+                {% for a in top_alliances %}
+                <div class="sidebar-row">
+                    <div class="name">{{ forloop.counter }}. {{ a.name }}</div>
+                    <div class="val money">{{ a.rating }}</div>
+                </div>
+                {% empty %}
+                <div class="sidebar-empty">Альянсов нет</div>
+                {% endfor %}
+            </div>
+
+            <div class="sidebar-panel">
+                <h3>💡 Подсказка</h3>
+                <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6;">
+                    Хотите попасть в ленту? Продайте что-нибудь на рынке, выиграйте войну альянсом или взломайте чужой сайт — всё это появится здесь.
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
+{% endblock %}

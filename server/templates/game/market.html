@@ -1,0 +1,199 @@
+{% extends "game/base.html" %}
+{% block title %}Рынок{% endblock %}
+{% block extra_css %}
+<style>
+    .market-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+    .market-head h1 { font-size: 28px; font-weight: 800; }
+    .market-stats { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .stat-pill { padding: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; font-size: 13px; font-weight: 600; }
+    .stat-pill b { color: var(--accent); }
+
+    .filters { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; align-items: center; }
+    .filter-tab { padding: 8px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; color: var(--text-muted); text-decoration: none; font-size: 13px; font-weight: 600; transition: 0.2s; }
+    .filter-tab:hover { border-color: var(--accent); color: var(--text-main); }
+    .filter-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .filter-tab.avail-active { background: #2ed573; color: #062b16; border-color: #2ed573; }
+
+    .sort-bar { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+    .sort-bar label { font-size: 12px; color: var(--text-muted); }
+    .sort-bar select { padding: 8px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text-main); font-family: inherit; font-size: 13px; cursor: pointer; }
+
+    .listing-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+    .listing-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; transition: 0.2s; }
+    .listing-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+    .listing-preview { height: 140px; background: #1a1d27; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+    .listing-preview .preview-icon { font-size: 48px; opacity: 0.4; }
+    .listing-preview iframe { width: 900px; height: 600px; transform: scale(0.233); transform-origin: top left; border: none; pointer-events: none; position: absolute; top: 0; left: 50%; margin-left: -104px; }
+
+    .kind-badge { position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(108,92,231,0.92); color: #fff; z-index: 2; }
+    .kind-badge.site { background: rgba(46,213,115,0.92); color: #062b16; }
+    .kind-badge.marketing { background: rgba(253,203,110,0.92); color: #000; }
+    .kind-badge.law { background: rgba(116,185,255,0.92); color: #000; }
+    .kind-badge.hack { background: rgba(255,71,87,0.92); }
+
+    .listing-body { padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+    .listing-title { font-weight: 700; font-size: 15px; }
+    .listing-meta { color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+    .listing-meta b { color: var(--text-main); }
+    .listing-price { font-size: 22px; font-weight: 800; color: var(--accent); margin-top: 4px; }
+
+    .listing-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .btn-buy { flex: 1; padding: 10px 14px; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-family: inherit; transition: 0.2s; font-size: 13px; }
+    .btn-buy:hover { background: var(--accent-hover); }
+    .btn-buy.own { background: rgba(255,255,255,0.06); color: var(--text-muted); cursor: default; }
+    .btn-cancel { padding: 10px 12px; background: transparent; color: var(--danger); border: 1px solid var(--danger); border-radius: 8px; font-weight: 700; cursor: pointer; font-family: inherit; font-size: 13px; }
+    .btn-cancel:hover { background: rgba(255,71,87,0.12); }
+    .btn-icon { padding: 10px 12px; background: transparent; color: var(--text-main); border: 1px solid var(--border); border-radius: 8px; text-decoration: none; font-size: 13px; }
+    .btn-icon:hover { border-color: var(--accent); color: var(--accent); }
+
+    .empty-state { grid-column: 1 / -1; text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .empty-state .icon { font-size: 56px; opacity: 0.3; margin-bottom: 12px; }
+    .empty-state .text { font-size: 15px; margin-bottom: 16px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="market-head">
+        <h1>🛒 Рынок</h1>
+        <div class="market-stats">
+            <span class="stat-pill">💰 <b>{{ profile.coins }}</b> монет</span>
+            <span class="stat-pill">⭐ <b>{{ profile.reputation }}</b> реп.</span>
+            <a href="{% url 'market_create' %}" class="btn-primary-lg">+ Выставить лот</a>
+        </div>
+    </div>
+
+    <div class="filters">
+        <a href="?{% if sort %}sort={{ sort }}&{% endif %}{% if only_available %}available=1{% endif %}" class="filter-tab {% if not kind_filter %}active{% endif %}">Все</a>
+        <a href="?kind=design{% if sort %}&sort={{ sort }}{% endif %}{% if only_available %}&available=1{% endif %}" class="filter-tab {% if kind_filter == 'design' %}active{% endif %}">🎨 Дизайны</a>
+        <a href="?kind=site{% if sort %}&sort={{ sort }}{% endif %}{% if only_available %}&available=1{% endif %}" class="filter-tab {% if kind_filter == 'site' %}active{% endif %}">🌐 Сайты</a>
+        <a href="?kind=marketing{% if sort %}&sort={{ sort }}{% endif %}{% if only_available %}&available=1{% endif %}" class="filter-tab {% if kind_filter == 'marketing' %}active{% endif %}">📈 Маркетинг</a>
+        <a href="?kind=law{% if sort %}&sort={{ sort }}{% endif %}{% if only_available %}&available=1{% endif %}" class="filter-tab {% if kind_filter == 'law' %}active{% endif %}">⚖️ Юристы</a>
+        <a href="?kind=hack{% if sort %}&sort={{ sort }}{% endif %}{% if only_available %}&available=1{% endif %}" class="filter-tab {% if kind_filter == 'hack' %}active{% endif %}">🕶️ Взломы</a>
+        <a href="?{% if kind_filter %}kind={{ kind_filter }}&{% endif %}{% if sort %}sort={{ sort }}&{% endif %}{% if not only_available %}available=1{% endif %}" class="filter-tab {% if only_available %}avail-active{% endif %}" title="Показать только то, что я могу купить">💎 Доступно мне</a>
+
+        <div class="sort-bar">
+            <label>Сортировка:</label>
+            <select onchange="applySort(this.value)">
+                <option value="new" {% if sort == 'new' %}selected{% endif %}>Новые</option>
+                <option value="price_asc" {% if sort == 'price_asc' %}selected{% endif %}>Цена ↑</option>
+                <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Цена ↓</option>
+                <option value="popular" {% if sort == 'popular' %}selected{% endif %}>Популярные</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="listing-grid">
+        {% for l in listings %}
+        <div class="listing-card">
+            <div class="listing-preview">
+                <span class="kind-badge {{ l.kind }}">{{ l.get_kind_display }}</span>
+                {% if l.kind == 'design' and l.design %}
+                    <iframe src="{% url 'design_raw' l.design.id %}" sandbox="allow-same-origin" loading="lazy"></iframe>
+                {% elif l.kind == 'site' %}<div class="preview-icon">🌐</div>
+                {% elif l.kind == 'hack' %}<div class="preview-icon">🕶️</div>
+                {% elif l.kind == 'marketing' %}<div class="preview-icon">📈</div>
+                {% elif l.kind == 'law' %}<div class="preview-icon">⚖️</div>
+                {% else %}<div class="preview-icon">📦</div>{% endif %}
+            </div>
+            <div class="listing-body">
+                <div class="listing-title">{{ l.title }}</div>
+                {% if l.description %}
+                <div class="listing-meta">{{ l.description|truncatechars:80 }}</div>
+                {% endif %}
+                <div class="listing-meta">
+                    Продавец: <b>{{ l.seller.display_name }}</b>
+                    {% if l.kind == 'hack' and l.hack_order %}
+                        <br>Цель: <b>{{ l.hack_order.target_site.player.display_name }}</b>
+                        · защита: <b>{{ l.hack_order.target_site.effective_defense }}</b>
+                        · штраф: <b>{{ l.hack_order.penalty }}</b>
+                    {% elif l.kind == 'site' and l.site %}
+                        <br>Трафик: <b>{{ l.site.traffic }}</b> · защита: <b>{{ l.site.effective_defense }}</b>
+                    {% elif l.kind == 'design' and l.design %}
+                        <br>Стиль: <b>{{ l.design.style }}</b> · качество: <b>{{ l.design.quality }}</b>
+                    {% endif %}
+                </div>
+                <div class="listing-price">
+                    {% if l.kind == 'hack' %}💰 Награда: {% else %}💰 {% endif %}{{ l.price }}
+                </div>
+                <div class="listing-actions">
+                    {% if l.seller_id == profile.id %}
+                        <button class="btn-buy own" disabled>Это ваш лот</button>
+                        <button class="btn-cancel" onclick="cancelListing({{ l.id }})" title="Снять с продажи">✕</button>
+                    {% else %}
+                        {% if l.kind == 'hack' %}
+                            <button class="btn-buy" onclick="buy({{ l.id }})">🕶️ Взять заказ</button>
+                        {% else %}
+                            <button class="btn-buy" onclick="buy({{ l.id }})">Купить</button>
+                        {% endif %}
+                        {% if l.kind == 'design' and l.design %}
+                            <a href="{% url 'design_preview' l.design.id %}" target="_blank" class="btn-icon" title="Полный предпросмотр">👁</a>
+                        {% elif l.kind == 'site' and l.site %}
+                            <a href="{% url 'player_site_page' l.site.player.id %}{{ l.site.id }}/" target="_blank" class="btn-icon" title="Открыть сайт">👁</a>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="empty-state">
+            <div class="icon">📭</div>
+            <div class="text">
+                {% if kind_filter %}В этой категории пока пусто{% elif only_available %}Нет лотов, которые вы можете себе позволить{% else %}Рынок пуст — выставьте первый лот{% endif %}
+            </div>
+            <a href="{% url 'market_create' %}" class="btn-primary-lg">Выставить лот</a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+function applySort(val) {
+    const params = new URLSearchParams(window.location.search);
+    params.set('sort', val);
+    window.location.search = params.toString();
+}
+
+async function buy(id) {
+    if (!confirm('Купить лот?')) return;
+    try {
+        const r = await fetch(`/market/buy/${id}/`, {
+            method: 'POST',
+            headers: {'X-CSRFToken': getCookie('csrftoken')},
+            credentials: 'same-origin',
+        });
+        const j = await r.json();
+        if (j.ok) {
+            alert(j.message || 'Готово!');
+            location.reload();
+        } else {
+            alert(j.error || 'Ошибка');
+        }
+    } catch (e) {
+        alert('Ошибка сети: ' + e.message);
+    }
+}
+
+async function cancelListing(id) {
+    if (!confirm('Снять лот с продажи?')) return;
+    try {
+        const r = await fetch(`/market/cancel/${id}/`, {
+            method: 'POST',
+            headers: {'X-CSRFToken': getCookie('csrftoken')},
+            credentials: 'same-origin',
+        });
+        const j = await r.json();
+        if (j.ok) location.reload();
+        else alert(j.error || 'Ошибка');
+    } catch (e) {
+        alert('Ошибка сети: ' + e.message);
+    }
+}
+
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

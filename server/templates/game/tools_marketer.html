@@ -1,0 +1,116 @@
+{% extends 'game/base.html' %}
+{% block title %}Рекламные кампании{% endblock %}
+{% block extra_css %}
+<style>
+    .mk-grid { display: grid; grid-template-columns: 380px 1fr; gap: 24px; margin-top: 20px; }
+    @media (max-width: 900px) { .mk-grid { grid-template-columns: 1fr; } }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+    .panel h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); margin-bottom: 18px; font-weight: 700; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; font-weight: 700; }
+    .field input, .field select {
+        width: 100%; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border);
+        color: var(--text-main); border-radius: 10px; font-size: 14px; outline: none;
+    }
+    .field input:focus, .field select:focus { border-color: var(--accent); }
+    .camp-list { display: flex; flex-direction: column; gap: 12px; }
+    .camp-item {
+        display: flex; align-items: center; gap: 16px; padding: 16px 18px;
+        background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 12px;
+    }
+    .camp-main { flex: 1; min-width: 0; }
+    .camp-title { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+    .camp-meta { color: var(--text-muted); font-size: 12px; }
+    .camp-boost { color: #2ed573; font-weight: 800; font-size: 16px; white-space: nowrap; }
+    .camp-empty { padding: 30px; text-align: center; color: var(--text-muted); }
+    .flash-msg { padding: 12px 16px; border-radius: 10px; margin-top: 12px; font-size: 13px; display: none; }
+    .flash-msg.ok { background: rgba(46,213,115,0.12); color: #2ed573; border: 1px solid rgba(46,213,115,0.3); display: block; }
+    .flash-msg.err { background: rgba(255,71,87,0.12); color: #ff4757; border: 1px solid rgba(255,71,87,0.3); display: block; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>Рекламные кампании</h1>
+        <div class="subtitle">Запускайте кампании на сайты клиентов. Бюджет делится на монеты и прирост трафика.</div>
+    </div>
+
+    <div class="mk-grid">
+        <div class="panel">
+            <h2>Новая кампания</h2>
+            <form id="camp-form">
+                {% csrf_token %}
+                <div class="field">
+                    <label>Сайт-цель</label>
+                    <select name="target_site" required>
+                        <option value="">— выбрать сайт —</option>
+                        {% for s in target_sites %}
+                            <option value="{{ s.id }}">{{ s.player.display_name }} · {{ s.title }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Название кампании</label>
+                    <input type="text" name="title" required maxlength="120" placeholder="Например: Осенний запуск">
+                </div>
+                <div class="field">
+                    <label>Бюджет (монеты)</label>
+                    <input type="number" name="budget" min="10" max="{{ profile.coins }}" value="100" required>
+                    <div style="color: var(--text-muted); font-size: 12px; margin-top: 6px;">
+                        В наличии: {{ profile.coins }} · прирост трафика ≈ 20% от бюджета
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary-lg" style="width: 100%; justify-content: center;">Запустить кампанию</button>
+                <div class="flash-msg" id="camp-msg"></div>
+            </form>
+        </div>
+
+        <div class="panel">
+            <h2>Мои кампании</h2>
+            <div class="camp-list">
+                {% for c in campaigns %}
+                    <div class="camp-item">
+                        <div class="camp-main">
+                            <div class="camp-title">{{ c.title }}</div>
+                            <div class="camp-meta">
+                                {{ c.target_site.title }} · бюджет {{ c.budget }} · {{ c.created_at|date:"d.m.Y H:i" }}
+                            </div>
+                        </div>
+                        <div class="camp-boost">+{{ c.boost }} трафика</div>
+                    </div>
+                {% empty %}
+                    <div class="camp-empty">Кампаний пока нет. Запустите первую слева.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('camp-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const msg = document.getElementById('camp-msg');
+    msg.className = 'flash-msg'; msg.textContent = '';
+
+    const fd = new FormData(form);
+    fd.append('csrfmiddlewaretoken', form.csrfmiddlewaretoken.value);
+
+    try {
+        const r = await fetch('{% url "marketer_campaign_create" %}', { method: 'POST', body: fd });
+        const j = await r.json();
+        if (j.ok) {
+            msg.textContent = 'Кампания запущена. Трафик растёт.';
+            msg.className = 'flash-msg ok';
+            setTimeout(() => location.reload(), 800);
+        } else {
+            msg.textContent = j.error || 'Не удалось запустить';
+            msg.className = 'flash-msg err';
+        }
+    } catch (err) {
+        msg.textContent = 'Ошибка сети';
+        msg.className = 'flash-msg err';
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "game/base.html" %}
+{% block title %}SEO-специалист{% endblock %}
+{% block extra_css %}
+<style>
+    .seo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+    .seo-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .seo-name { font-weight: 800; font-size: 16px; margin-bottom: 4px; }
+    .seo-meta { color: var(--text-muted); font-size: 12px; margin-bottom: 10px; }
+    .seo-score { font-size: 22px; font-weight: 800; color: #fdcb6e; margin-bottom: 10px; }
+    .seo-form { display: flex; gap: 8px; }
+    .seo-form input { flex: 1; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text-main); font-family: inherit; font-size: 13px; }
+    .seo-form button { padding: 8px 14px; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-family: inherit; font-size: 12px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>🔍 SEO-специалист</h1>
+        <div class="subtitle">Продвигайте чужие сайты в выдаче. Чем выше SEO-скор — тем больше органического трафика.</div>
+    </div>
+
+    <div class="seo-grid">
+        {% for s in sites %}
+        {% if s.player_id != profile.id %}
+        <div class="seo-card">
+            <div class="seo-name">{{ s.title }}</div>
+            <div class="seo-meta">{{ s.player.display_name }}</div>
+            <div class="seo-score">SEO: {{ s.seo_score }} / 100</div>
+            <div class="seo-form">
+                <input id="amt-{{ s.id }}" type="number" min="50" value="100" placeholder="Бюджет">
+                <button onclick="boostSeo({{ s.id }})">🚀 Буст</button>
+            </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+function boostSeo(siteId) {
+    const amount = parseInt(document.getElementById('amt-' + siteId).value) || 0;
+    const fd = new FormData();
+    fd.append('amount', amount);
+    fetch(`/tools/seo/boost/${siteId}/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}, body: fd})
+        .then(r => r.json()).then(j => {
+            if (j.ok) { toast('SEO-скор +' + j.seo_score); setTimeout(() => location.reload(), 600); }
+            else toast(j.error || 'Ошибка');
+        });
+}
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

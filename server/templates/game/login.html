@@ -1,0 +1,134 @@
+{% extends 'game/base.html' %}
+{% block title %}Вход в игру{% endblock %}
+{% block content %}
+<style>
+    .auth-wrap { display: flex; justify-content: center; align-items: flex-start; gap: 32px; padding: 40px 20px; flex-wrap: wrap; }
+    .auth-card { background: var(--surface); padding: 40px; border-radius: 14px; border: 1px solid var(--border); width: 100%; max-width: 420px; }
+    .auth-card h1 { font-size: 28px; margin-bottom: 8px; }
+    .auth-card p.sub { color: var(--text-muted); margin-bottom: 28px; font-size: 14px; }
+    .auth-error { background: rgba(255,71,87,0.12); border: 1px solid var(--danger); color: #ff7a87; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; }
+    .auth-card input[type=text] { width: 100%; padding: 15px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); color: white; font-size: 16px; margin-bottom: 16px; outline: none; }
+    .auth-card input[type=text]:focus { border-color: var(--accent); }
+    .auth-card button { width: 100%; padding: 15px; border-radius: 10px; background: var(--accent); color: #fff; border: none; font-weight: 700; font-size: 15px; cursor: pointer; transition: 0.2s; }
+    .auth-card button:hover { background: var(--accent-hover); }
+
+    .saved-card { background: var(--surface); padding: 32px; border-radius: 14px; border: 1px solid var(--border); width: 100%; max-width: 380px; }
+    .saved-card h2 { font-size: 16px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); margin-bottom: 20px; }
+    .saved-list { display: flex; flex-direction: column; gap: 10px; }
+    .saved-account { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: 0.2s; color: var(--text-main); text-align: left; width: 100%; }
+    .saved-account:hover { border-color: var(--accent); background: rgba(108,92,231,0.1); transform: translateX(4px); }
+    .saved-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; flex-shrink: 0; }
+    .saved-name { font-weight: 700; font-size: 15px; flex: 1; }
+    .saved-arrow { color: var(--text-muted); font-size: 18px; }
+    .saved-empty { color: var(--text-muted); font-size: 14px; text-align: center; padding: 20px; }
+    .saved-remove { color: var(--text-muted); font-size: 16px; padding: 6px; border-radius: 6px; background: transparent; border: none; cursor: pointer; }
+    .saved-remove:hover { color: #ff4757; }
+</style>
+
+<div class="auth-wrap">
+    <div class="auth-card">
+        <h1>Добро пожаловать</h1>
+        <p class="sub">Введите ваш никнейм, чтобы войти</p>
+        {% if error %}<div class="auth-error">⚠️ {{ error }}</div>{% endif %}
+        <form method="post" id="login-form" autocomplete="off">
+            {% csrf_token %}
+            <input type="text" name="username" id="username-input" required placeholder="Ваш никнейм" maxlength="60" autofocus>
+            <button type="submit">Войти</button>
+        </form>
+    </div>
+
+    <div class="saved-card" id="saved-card" style="display: none;">
+        <h2>Сохранённые аккаунты</h2>
+        <div class="saved-list" id="saved-list"></div>
+    </div>
+</div>
+
+<script>
+(function() {
+    const LS_KEY = 'osa_accounts';
+    const MAX_ACCOUNTS = 8;
+
+    function getAccounts() {
+        try {
+            return JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+        } catch (e) { return []; }
+    }
+
+    function saveAccount(username) {
+        if (!username) return;
+        let list = getAccounts().filter(u => u !== username);
+        list.unshift(username);
+        list = list.slice(0, MAX_ACCOUNTS);
+        localStorage.setItem(LS_KEY, JSON.stringify(list));
+    }
+
+    function removeAccount(username) {
+        const list = getAccounts().filter(u => u !== username);
+        localStorage.setItem(LS_KEY, JSON.stringify(list));
+        renderSaved();
+    }
+
+    function quickLogin(username) {
+        const form = document.getElementById('login-form');
+        const input = document.getElementById('username-input');
+        input.value = username;
+        saveAccount(username);
+        form.submit();
+    }
+
+    function renderSaved() {
+        const accounts = getAccounts();
+        const card = document.getElementById('saved-card');
+        const list = document.getElementById('saved-list');
+
+        if (!accounts.length) {
+            card.style.display = 'none';
+            return;
+        }
+        card.style.display = 'block';
+        list.innerHTML = '';
+
+        accounts.forEach(name => {
+            const row = document.createElement('div');
+            row.className = 'saved-account';
+            row.style.cursor = 'pointer';
+
+            const avatar = document.createElement('div');
+            avatar.className = 'saved-avatar';
+            avatar.textContent = name.charAt(0).toUpperCase();
+
+            const label = document.createElement('div');
+            label.className = 'saved-name';
+            label.textContent = name;
+
+            const arrow = document.createElement('div');
+            arrow.className = 'saved-arrow';
+            arrow.textContent = '→';
+
+            const remove = document.createElement('button');
+            remove.className = 'saved-remove';
+            remove.type = 'button';
+            remove.title = 'Убрать из списка';
+            remove.textContent = '×';
+            remove.onclick = (e) => { e.stopPropagation(); removeAccount(name); };
+
+            row.appendChild(avatar);
+            row.appendChild(label);
+            row.appendChild(arrow);
+            row.appendChild(remove);
+            row.onclick = () => quickLogin(name);
+
+            list.appendChild(row);
+        });
+    }
+
+    const form = document.getElementById('login-form');
+    const input = document.getElementById('username-input');
+    form.addEventListener('submit', () => {
+        saveAccount(input.value.trim());
+    });
+
+    renderSaved();
+})();
+</script>
+{% endblock %}

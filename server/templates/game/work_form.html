@@ -1,0 +1,43 @@
+{% extends "game/base.html" %}
+{% block title %}Новая работа{% endblock %}
+{% block content %}
+<div class="container" style="max-width:700px;">
+    <h1>Новая работа · {{ profile.get_role_display }}</h1>
+    <form method="post" style="display:flex;flex-direction:column;gap:12px;">
+        {% csrf_token %}
+
+        {% if role == 'designer' %}
+            <input name="title" placeholder="Название дизайна" required style="padding:10px;">
+            <textarea name="description" placeholder="Описание" style="padding:10px;min-height:60px;"></textarea>
+            <select name="style" style="padding:10px;">
+                <option value="minimal">Minimal</option>
+                <option value="neon">Neon</option>
+                <option value="classic">Classic</option>
+                <option value="modern">Modern</option>
+            </select>
+            <input name="quality" type="number" min="1" max="9" value="5" style="padding:10px;">
+            <input name="price" type="number" min="1" value="100" style="padding:10px;">
+            <textarea name="preview_html" placeholder="HTML-код вашего макета (можно с <style> и <body>)" style="padding:10px;min-height:200px;font-family:monospace;"></textarea>
+            <small style="color:#a4b0be;">Пример: <code>&lt;html&gt;&lt;body style="background:#111;color:#fff"&gt;&lt;h1&gt;Привет&lt;/h1&gt;&lt;/body&gt;&lt;/html&gt;</code></small>
+
+        {% elif role == 'marketer' or role == 'lawyer' %}
+            <input name="title" placeholder="Название услуги" required style="padding:10px;">
+            <textarea name="description" placeholder="Описание" style="padding:10px;min-height:60px;"></textarea>
+            <input name="price" type="number" min="1" value="100" style="padding:10px;">
+            <input name="effect" type="number" min="1" value="5" style="padding:10px;" placeholder="Сила эффекта (например, +5)">
+
+        {% elif role == 'hacker' %}
+            <select name="target_site" required style="padding:10px;">
+                <option value="">— выберите цель —</option>
+                {% for s in sites %}<option value="{{ s.id }}">{{ s.player.display_name }} — {{ s.title }}</option>{% endfor %}
+            </select>
+            <input name="title" placeholder="Название заказа" required style="padding:10px;">
+            <textarea name="description" placeholder="Описание" style="padding:10px;min-height:60px;"></textarea>
+            <input name="reward" type="number" min="1" value="100" style="padding:10px;" placeholder="Награда">
+            <input name="penalty" type="number" min="0" value="50" style="padding:10px;" placeholder="Штраф за провал">
+        {% endif %}
+
+        <button type="submit" style="padding:12px;background:#6c5ce7;color:#fff;border:none;border-radius:8px;cursor:pointer;">Создать</button>
+    </form>
+</div>
+{% endblock %}

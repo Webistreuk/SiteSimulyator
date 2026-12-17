@@ -1,0 +1,124 @@
+{% extends "game/base.html" %}
+{% block title %}Перки роли{% endblock %}
+{% block extra_css %}
+<style>
+    .lvl-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; margin-bottom: 24px; }
+    .lvl-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 12px; flex-wrap: wrap; }
+    .lvl-num { font-size: 42px; font-weight: 800; color: var(--accent); line-height: 1; }
+    .lvl-xp { color: var(--text-muted); font-size: 14px; }
+    .xp-bar { height: 10px; background: var(--bg); border-radius: 5px; overflow: hidden; margin-top: 8px; }
+    .xp-bar > div { height: 100%; background: linear-gradient(90deg, #6c5ce7, #4f8dff); transition: width 0.3s; }
+    .lvl-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 16px; }
+    .lvl-stat { background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+    .lvl-stat .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .lvl-stat .val { font-size: 18px; font-weight: 800; }
+
+    .perk-section-title { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 12px; font-weight: 700; margin-top: 24px; }
+    .perk-section-title.mine { color: var(--accent); }
+    .perk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+    .perk-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; transition: 0.2s; }
+    .perk-card.max { border-color: #2ed573; background: rgba(46,213,87,0.03); }
+    .perk-card.mine { border-color: var(--accent); }
+    .perk-card.mine.max { border-color: #2ed573; }
+    .perk-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .perk-icon { font-size: 20px; }
+    .perk-name { font-weight: 800; font-size: 14px; flex: 1; }
+    .perk-desc { color: var(--text-muted); font-size: 12px; margin-bottom: 12px; line-height: 1.5; }
+    .perk-level { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+    .perk-dot { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,0.1); border: 1px solid var(--border); }
+    .perk-dot.filled { background: var(--accent); border-color: var(--accent); }
+    .perk-level .lbl { margin-left: 8px; font-weight: 700; font-size: 12px; }
+    .perk-btn { width: 100%; padding: 8px 12px; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-family: inherit; font-size: 13px; }
+    .perk-btn:hover { background: var(--accent-hover); }
+    .perk-btn:disabled { background: rgba(164,176,190,0.15); color: var(--text-muted); cursor: not-allowed; }
+    .perk-btn.max { background: rgba(46,213,115,0.2); color: #2ed573; }
+    .perk-btn.need-coins { background: rgba(253,203,110,0.15); color: #fdcb6e; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>⭐ Перки роли</h1>
+        <div class="subtitle">Прокачивайте перки своей роли — получайте бонусы к работе. Перки других ролей тоже можно качать, но они помогут только в соответствующей роли.</div>
+    </div>
+
+    <div class="lvl-card">
+        <div class="lvl-head">
+            <div>
+                <div class="lvl-num">{{ role_level.level }}</div>
+                <div class="lvl-xp">Уровень роли «{{ profile.get_role_display }}»</div>
+            </div>
+            <div style="text-align: right;">
+                <div class="lvl-xp">Опыт: {{ role_level.xp }} / {{ role_level.xp_to_next }}</div>
+                <div class="lvl-xp">Всего опыта: {{ role_level.total_xp }}</div>
+            </div>
+        </div>
+        <div class="xp-bar"><div style="width: {% widthratio role_level.xp role_level.xp_to_next 100 %}%;"></div></div>
+
+        <div class="lvl-stats">
+            <div class="lvl-stat">
+                <div class="lbl">Монет</div>
+                <div class="val" style="color: #fdcb6e;">{{ profile.coins }}</div>
+            </div>
+            <div class="lvl-stat">
+                <div class="lbl">Потрачено на перки</div>
+                <div class="val">{{ total_spent }}</div>
+            </div>
+            <div class="lvl-stat">
+                <div class="lbl">Текущая роль</div>
+                <div class="val">{{ profile.get_role_display }}</div>
+            </div>
+        </div>
+    </div>
+
+    {% regroup perks by is_mine as perk_groups %}
+    {% for group in perk_groups %}
+        {% if group.grouper %}
+        <div class="perk-section-title mine">🎯 Перки вашей роли ({{ profile.get_role_display }})</div>
+        {% else %}
+        <div class="perk-section-title">🔓 Перки других ролей</div>
+        {% endif %}
+
+        <div class="perk-grid">
+            {% for p in group.list %}
+            <div class="perk-card {% if p.value >= p.max %}max{% endif %} {% if p.is_mine %}mine{% endif %}">
+                <div class="perk-head">
+                    <span class="perk-icon">{{ p.icon }}</span>
+                    <span class="perk-name">{{ p.name }}</span>
+                </div>
+                <div class="perk-desc">{{ p.desc }}</div>
+                <div class="perk-level">
+                    {% for i in "12345"|make_list %}
+                    <div class="perk-dot {% if forloop.counter <= p.value %}filled{% endif %}"></div>
+                    {% endfor %}
+                    <span class="lbl">{{ p.value }} / {{ p.max }}</span>
+                </div>
+                {% if p.value >= p.max %}
+                <button class="perk-btn max" disabled>✓ Максимум</button>
+                {% elif p.can_upgrade %}
+                <button class="perk-btn" onclick="upgradePerk('{{ p.field }}', {{ p.cost_next }})">Улучшить ({{ p.cost_next }} 💰)</button>
+                {% else %}
+                <button class="perk-btn need-coins" disabled>Нужно {{ p.cost_next }} 💰</button>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    {% endfor %}
+</div>
+
+<script>
+function upgradePerk(key, cost) {
+    if (!confirm(`Улучшить перк за ${cost} монет?`)) return;
+    fetch(`/perks/upgrade/${key}/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}})
+        .then(r => r.json()).then(j => {
+            if (j.ok) { toast('Улучшено до ур. ' + j.new_level); setTimeout(() => location.reload(), 600); }
+            else toast(j.error || 'Ошибка');
+        });
+}
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

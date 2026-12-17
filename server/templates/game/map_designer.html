@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Карта | Online Site Simulator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #05060a; --panel: #141722; --accent: #6c5ce7; --text: #f1f2f6; --border: #2f3542; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        .header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 0; z-index: 10; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .logo { font-size: 18px; font-weight: 800; color: var(--accent); text-decoration: none; }
+        .nav-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+        .nav-links a { color: var(--text); text-decoration: none; font-weight: 600; font-size: 13px; padding: 6px 12px; border-radius: 6px; border: 1px solid transparent; transition: 0.2s; }
+        .nav-links a:hover { background: rgba(255,255,255,0.06); }
+        .nav-links a.active { background: rgba(108,92,231,0.15); color: var(--accent); border-color: var(--accent); }
+        .nav-links .coins { color: #fdcb6e; font-weight: 700; font-size: 13px; padding: 0 8px; }
+        .nav-links .notif-bell { position: relative; }
+        .nav-links .badge {
+            position: absolute; top: -4px; right: -4px;
+            background: #ff4757; color: #fff; font-size: 10px; font-weight: 800;
+            padding: 2px 6px; border-radius: 999px; min-width: 18px; text-align: center;
+        }
+        .logout-btn { background: transparent; color: #a4b0be; border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; font-weight: 600; font-size: 12px; cursor: pointer; font-family: inherit; }
+        .logout-btn:hover { color: #ff4757; border-color: #ff4757; }
+        #map-wrapper { flex: 1; position: relative; overflow: hidden; cursor: grab; background: #0a0b10; }
+        #map-wrapper:active { cursor: grabbing; }
+        canvas { display: block; width: 100%; height: 100%; }
+        .overlay-hint { position: absolute; bottom: 20px; left: 20px; background: rgba(20,23,34,0.85); color: #a4b0be; padding: 10px 16px; border-radius: 8px; font-size: 13px; border: 1px solid var(--border); pointer-events: none; }
+        .toast { position: absolute; top: 20px; left: 50%; transform: translate(-50%, -30px); background: #1e1e2e; border: 1px solid var(--border); color: #fff; padding: 12px 22px; border-radius: 10px; font-size: 14px; opacity: 0; transition: 0.3s; pointer-events: none; z-index: 20; }
+        .toast.active { opacity: 1; transform: translate(-50%, 0); }
+        .leaderboard {
+            position: absolute; top: 20px; right: 20px;
+            background: rgba(20,23,34,0.92); border: 1px solid var(--border);
+            border-radius: 12px; padding: 14px 16px; min-width: 220px;
+            font-size: 12px; z-index: 15; backdrop-filter: blur(6px);
+        }
+        .leaderboard h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #a4b0be; margin-bottom: 10px; }
+        .leaderboard-row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 12px; }
+        .leaderboard-row b { color: #fdcb6e; }
+        .leaderboard-row.me { color: #ffd75e; }
+        .income-banner {
+            position: absolute; bottom: 20px; right: 20px;
+            background: rgba(46,213,115,0.15); border: 1px solid #2ed573;
+            color: #2ed573; padding: 10px 16px; border-radius: 8px;
+            font-size: 13px; font-weight: 700; z-index: 15;
+            animation: fade 5s ease-in-out;
+        }
+        @keyframes fade { 0% { opacity: 0; transform: translateY(10px); } 15%, 85% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <div class="container">
+            <a href="/map/" class="logo">OSA</a>
+            <nav class="nav-links">
+                <a href="{% url 'map_page' %}" class="active">🗺 Карта</a>
+                <a href="{% url 'servers_list' %}">🖥 Серверы</a>
+                <a href="{% url 'market' %}">🛒 Рынок</a>
+                <a href="{% url 'works' %}">📁 Работы</a>
+                <a href="{% url 'tools_home' %}">🖥 Программы</a>
+                <a href="{% url 'notifications_list' %}" class="notif-bell">🔔{% if current_player.unread_count %}<span class="badge">{{ current_player.unread_count }}</span>{% endif %}</a>
+                <span class="coins">💰 {{ current_player.coins }}</span>
+                <form method="post" action="{% url 'logout' %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="logout-btn">Выйти</button>
+                </form>
+            </nav>
+        </div>
+    </header>
+
+    <div id="map-wrapper">
+        <canvas id="designer-canvas"></canvas>
+        <div class="overlay-hint">ЛКМ — двигать · Колесо — зум · Клик по зданию игрока — открыть сайт</div>
+        <div class="toast" id="toast"></div>
+
+        {% if leaderboard %}
+        <div class="leaderboard">
+            <h3>🏆 Топ по трафику</h3>
+            {% for s in leaderboard %}
+            <div class="leaderboard-row {% if s.player_id == current_player.id %}me{% endif %}">
+                <span>{{ forloop.counter }}. {{ s.player.display_name }}</span>
+                <b>{{ s.traffic }}</b>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% if income_earned > 0 %}
+        <div class="income-banner">💰 +{{ income_earned }} монет (пассивный доход)</div>
+        {% endif %}
+    </div>
+
+    <script>
+        const playersData = [
+            {% for district, players in districts.items %}
+                {% for p in players %}
+                    {
+                        id: {{ p.id }},
+                        name: "{{ p.display_name }}",
+                        cell: {{ p.cell_index }},
+                        level: {{ p.building_level|default:2 }},
+                        isMe: {% if p.id == current_player.id %}true{% else %}false{% endif %}
+                    },
+                {% endfor %}
+            {% endfor %}
+        ];
+        const MY_DISTRICT = {{ current_player.district_index|default:0 }};
+    </script>
+
+    <script>
+    window.addEventListener('load', () => {
+        const canvas = document.getElementById('designer-canvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('map-wrapper');
+        const toastEl = document.getElementById('toast');
+
+        const dpr = window.devicePixelRatio || 1;
+        const rect = wrapper.getBoundingClientRect();
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        canvas.style.width = rect.width + 'px';
+        canvas.style.height = rect.height + 'px';
+
+        const W = rect.width;
+        const H = rect.height;
+
+        let cameraX = W / 2;
+        let cameraY = H / 2;
+        let zoom = 1;
+
+        const TILE_W = 90;
+        const TILE_H = 45;
+        const GRID = 20;
+
+        const GROUND_COLOR = '#9aad90';
+
+        function makeRandom(seed) {
+            let s = seed % 2147483647;
+            if (s <= 0) s += 2147483646;
+            return function() {
+                s = (s * 16807) % 2147483647;
+                return (s - 1) / 2147483646;
+            };
+        }
+        const rand = makeRandom(MY_DISTRICT * 9973 + 42);
+
+        function iso(x, y) {
+            return { x: (x - y) * (TILE_W / 2), y: (x + y) * (TILE_H / 2) };
+        }
+
+        function playerSlot(cellIndex) {
+            const col = cellIndex % 5;
+            const row = Math.floor(cellIndex / 5);
+            return { x: 1 + col * 4, y: 1 + row * 4 };
+        }
+
+        function cellToPos(cell) {
+            return playerSlot(cell % 25);
+        }
+
+        const SPRITE_DIR = '/static/game/sprites/';
+        const SPRITE_NAMES = {
+            skyB: 'building-skyscraper-b.png',
+            skyD: 'building-skyscraper-d.png',
+            skyE: 'building-skyscraper-e.png',
+            lowA: 'low-detail-building-a.png', lowB: 'low-detail-building-b.png',
+            lowC: 'low-detail-building-c.png', lowD: 'low-detail-building-d.png',
+            lowE: 'low-detail-building-e.png', lowF: 'low-detail-building-f.png',
+            lowG: 'low-detail-building-g.png', lowH: 'low-detail-building-h.png',
+            lowI: 'low-detail-building-i.png', lowJ: 'low-detail-building-j.png',
+            lowK: 'low-detail-building-k.png', lowL: 'low-detail-building-l.png',
+            lowM: 'low-detail-building-m.png', lowN: 'low-detail-building-n.png',
+            church: 'church.png',
+            mosque: 'mosque.png',
+            buddhist: 'buddhist.png',
+            laundry: 'laundry.png',
+            barbershop: 'barbershop.png',
+            grocery: 'grocery.png',
+            cafe: 'cafe.png',
+            pharmacy: 'pharmacy.png',
+            kiosk: 'kiosk.png',
+            gasStation: 'gas-station.png',
+            cinema: 'cinema.png',
+            smallCinema: 'small_cinema.png',
+            shop247: 'shop-24-7.png',
+            shop247b: 'shop-24-7-big.png',
+            parkFountain: 'park-fountain.png',
+            parkMain: 'park-main.png',
+            parkingLot: 'parking-lot.png',
+            parkingMulti: 'parking-multi.png',
+            player_b1: 'player_buildings/player_b1.png',
+            player_b2: 'player_buildings/player_b2.png',
+            player_b3: 'player_buildings/player_b3.png',
+            player_b4: 'player_buildings/player_b4.png',
+            player_b5: 'player_buildings/player_b5.png',
+            player_b6: 'player_buildings/player_b6.png',
+            player_b7: 'player_buildings/player_b7.png',
+            player_b8: 'player_buildings/player_b8.png',
+            player_b9: 'player_buildings/player_b9.png',
+        };
+
+        const GRASS_ANIM = {
+            plain:     { dir: 'plain',     frames: 12, fps: 6 },
+            bush:      { dir: 'bush',      frames: 12, fps: 6 },
+            tree:      { dir: 'tree',      frames: 12, fps: 6 },
+            tree_bush: { dir: 'tree_bush', frames: 12, fps: 6 },
+            flowers:   { dir: 'flowers',   frames: 12, fps: 6 },
+            bushes:    { dir: 'bushes',    frames: 12, fps: 6 },
+            big_tree:  { dir: 'big_tree',  frames: 12, fps: 6 },
+        };
+        const grassFrames = { plain: [], bush: [], tree: [], tree_bush: [], flowers: [], bushes: [], big_tree: [] };
+        let grassLoaded = 0;
+        const grassTotal = Object.values(GRASS_ANIM).reduce((s, c) => s + c.frames, 0);
+
+        Object.entries(GRASS_ANIM).forEach(([kind, cfg]) => {
+            for (let f = 0; f < cfg.frames; f++) {
+                const img = new Image();
+                img.onload = () => { grassLoaded++; if (grassLoaded === grassTotal) init(); };
+                img.onerror = () => { grassLoaded++; if (grassLoaded === grassTotal) init(); };
+                img.src = SPRITE_DIR + `grass/${cfg.dir}/frame_${String(f).padStart(2,'0')}.png`;
+                grassFrames[kind][f] = img;
+            }
+        });
+
+        const ROAD_NAMES = {
+            straight_ew_a: 'city/roads/road_straight_ew_a.png',
+            straight_ew_b: 'city/roads/road_straight_ew_b.png',
+            straight_ns_a: 'city/roads/road_straight_ns_a.png',
+            straight_ns_b: 'city/roads/road_straight_ns_b.png',
+            cross:         'city/roads/road_cross.png',
+            turn_ne:       'city/roads/road_turn_ne.png',
+            turn_nw:       'city/roads/road_turn_nw.png',
+            turn_se:       'city/roads/road_turn_se.png',
+            turn_sw:       'city/roads/road_turn_sw.png',
+            t_ne:          'city/roads/road_t_ne.png',
+            t_nw:          'city/roads/road_t_nw.png',
+            t_se:          'city/roads/road_t_se.png',
+            t_sw:          'city/roads/road_t_sw.png',
+            crosswalk_ew:  'city/roads/road_crosswalk_ew.png',
+            crosswalk_ns:  'city/roads/road_crosswalk_ns.png',
+        };
+        const roadImgs = {};
+        let roadLoaded = 0;
+        Object.entries(ROAD_NAMES).forEach(([key, file]) => {
+            const img = new Image();
+            img.onload = () => { roadLoaded++; if (roadLoaded === Object.keys(ROAD_NAMES).length) init(); };
+            img.onerror = () => { roadLoaded++; if (roadLoaded === Object.keys(ROAD_NAMES).length) init(); };
+            img.src = SPRITE_DIR + file;
+            roadImgs[key] = img;
+        });
+
+        const sprites = {};
+        const spriteCache = {};
+        let loadedCount = 0;
+        const totalToLoad = Object.keys(SPRITE_NAMES).length;
+
+        function trimSprite(key, img) {
+            try {
+                const c = document.createElement('canvas');
+                c.width = img.naturalWidth;
+                c.height = img.naturalHeight;
+                const cctx = c.getContext('2d');
+                cctx.drawImage(img, 0, 0);
+                const data = cctx.getImageData(0, 0, c.width, c.height).data;
+                let minX = c.width, minY = c.height, maxX = 0, maxY = 0;
+                for (let y = 0; y < c.height; y += 2) {
+                    for (let x = 0; x < c.width; x += 2) {
+                        const a = data[(y * c.width + x) * 4 + 3];
+                        if (a > 10) {
+                            if (x < minX) minX = x;
+                            if (y < minY) minY = y;
+                            if (x > maxX) maxX = x;
+                            if (y > maxY) maxY = y;
+                        }
+                    }
+                }
+                if (maxX <= minX || maxY <= minY) {
+                    spriteCache[key] = { canvas: c, w: c.width, h: c.height };
+                    return;
+                }
+                minX = Math.max(0, minX - 2);
+                minY = Math.max(0, minY - 2);
+                maxX = Math.min(c.width - 1, maxX + 2);
+                maxY = Math.min(c.height - 1, maxY + 2);
+                const tw = maxX - minX + 1, th = maxY - minY + 1;
+                const tc = document.createElement('canvas');
+                tc.width = tw; tc.height = th;
+                tc.getContext('2d').drawImage(c, minX, minY, tw, th, 0, 0, tw, th);
+                spriteCache[key] = { canvas: tc, w: tw, h: th };
+            } catch (err) {
+                spriteCache[key] = { canvas: img, w: img.naturalWidth, h: img.naturalHeight };
+            }
+        }
+
+        Object.entries(SPRITE_NAMES).forEach(([key, file]) => {
+            const img = new Image();
+            img.onload = () => {
+                trimSprite(key, img);
+                loadedCount++;
+                if (loadedCount === totalToLoad) init();
+            };
+            img.onerror = () => {
+                loadedCount++;
+                if (loadedCount === totalToLoad) init();
+            };
+            img.src = SPRITE_DIR + file;
+            sprites[key] = img;
+        });
+
+        let inited = false;
+        function init() {
+            if (inited) return;
+            if (loadedCount < totalToLoad) return;
+            if (grassLoaded < grassTotal) return;
+            if (roadLoaded < Object.keys(ROAD_NAMES).length) return;
+            inited = true;
+            draw();
+            animate();
+        }
+
+        const BLOCKS = 5;
+        const BLOCK_SIZE = 3;
+
+        const FIXED_BLOCKS = {
+            '1,1': { sprite: 'skyB', name: 'Бизнес-центр' },
+            '3,1': { sprite: 'skyD', name: 'Банк' },
+            '1,3': { sprite: 'skyE', name: 'Отель' },
+            '3,3': { sprite: 'skyB', name: 'Бизнес-центр' },
+        };
+
+        const BIG_POOL = [
+            { key: 'skyB', name: 'Небоскрёб', weight: 6, zone: 'skyscraper' },
+            { key: 'skyD', name: 'Небоскрёб', weight: 6, zone: 'skyscraper' },
+            { key: 'skyE', name: 'Небоскрёб', weight: 6, zone: 'skyscraper' },
+            { key: 'cinema', name: 'Кинотеатр', weight: 8, zone: 'special' },
+            { key: 'smallCinema', name: 'Малый кинотеатр', weight: 12, zone: 'special' },
+            { key: 'parkingLot', name: 'Парковка', weight: 30, zone: 'parking' },
+            { key: 'parkingMulti', name: 'Многоэтажная парковка', weight: 10, zone: 'parking_multi' },
+            { key: 'gasStation', name: 'Заправка', weight: 10, zone: 'special' },
+            { key: 'parkMain', name: 'Парк', weight: 12, zone: 'park' },
+            { key: 'parkFountain', name: 'Парк с фонтаном', weight: 10, zone: 'park' },
+            { key: 'church', name: 'Церковь', weight: 5, zone: 'religion' },
+            { key: 'mosque', name: 'Мечеть', weight: 5, zone: 'religion' },
+            { key: 'buddhist', name: 'Буддийский храм', weight: 5, zone: 'religion' },
+        ];
+
+        const SMALL_POOL = [
+            { key: 'lowA', name: 'Магазин A', weight: 60, zone: 'shop' },
+            { key: 'lowB', name: 'Магазин B', weight: 60, zone: 'shop' },
+            { key: 'lowC', name: 'Магазин C', weight: 55, zone: 'shop' },
+            { key: 'lowD', name: 'Магазин D', weight: 55, zone: 'shop' },
+            { key: 'lowE', name: 'Магазин E', weight: 50, zone: 'shop' },
+            { key: 'lowF', name: 'Магазин F', weight: 50, zone: 'shop' },
+            { key: 'lowG', name: 'Магазин G', weight: 45, zone: 'shop' },
+            { key: 'lowH', name: 'Магазин H', weight: 45, zone: 'shop' },
+            { key: 'lowI', name: 'Магазин I', weight: 40, zone: 'shop' },
+            { key: 'lowJ', name: 'Магазин J', weight: 40, zone: 'shop' },
+            { key: 'lowK', name: 'Магазин K', weight: 35, zone: 'shop' },
+            { key: 'lowL', name: 'Магазин L', weight: 35, zone: 'shop' },
+            { key: 'lowM', name: 'Магазин M', weight: 35, zone: 'shop' },
+            { key: 'lowN', name: 'Магазин N', weight: 35, zone: 'shop' },
+            { key: 'kiosk', name: 'Киоск', weight: 20, zone: 'shop' },
+            { key: 'shop247', name: '24/7', weight: 14, zone: 'shop' },
+            { key: 'laundry', name: 'Прачечная', weight: 12, zone: 'shop' },
+            { key: 'barbershop', name: 'Парикмахерская', weight: 12, zone: 'shop' },
+            { key: 'grocery', name: 'Продуктовый', weight: 12, zone: 'shop' },
+            { key: 'cafe', name: 'Кафе', weight: 12, zone: 'shop' },
+            { key: 'pharmacy', name: 'Аптека', weight: 10, zone: 'shop' },
+            { key: 'shop247b', name: '24/7 Большой', weight: 8, zone: 'shop' },
+        ];
+
+        const GRASS_POOL = [
+            { key: 'plain',     name: 'Трава',         weight: 50 },
+            { key: 'tree',      name: 'Дерево',        weight: 20 },
+            { key: 'tree_bush', name: 'Дерево и куст', weight: 10 },
+            { key: 'big_tree',  name: 'Большое дерево', weight: 10 },
+            { key: 'flowers',   name: 'Цветы',         weight: 15 },
+            { key: 'bushes',    name: 'Кусты',         weight: 10 },
+        ];
+
+        const HIGH_GRASS = new Set(['tree', 'tree_bush', 'big_tree', 'bushes', 'bush']);
+
+        function pickWeighted(pool) {
+            const total = pool.reduce((s, p) => s + p.weight, 0);
+            let r = rand() * total;
+            for (const p of pool) {
+                r -= p.weight;
+                if (r <= 0) return p;
+            }
+            return pool[pool.length - 1];
+        }
+
+        function generateDecor() {
+            const decor = [];
+            const occupied = new Set();
+            const highCells = new Set();
+            const roadLines = [0, 4, 8, 12, 16, 20];
+
+            for (let i = 0; i < GRID; i++) {
+                for (const r of roadLines) {
+                    occupied.add(r + ':' + i);
+                    occupied.add(i + ':' + r);
+                }
+            }
+
+            playersData.forEach(p => {
+                const s = cellToPos(p.cell);
+                for (let dx = 0; dx < 2; dx++)
+                    for (let dy = 0; dy < 2; dy++)
+                        occupied.add((s.x + dx) + ':' + (s.y + dy));
+            });
+
+            function isFree(x, y, w, h) {
+                for (let dx = 0; dx < w; dx++)
+                    for (let dy = 0; dy < h; dy++)
+                        if (occupied.has((x + dx) + ':' + (y + dy))) return false;
+                return true;
+            }
+            function occupy(x, y, w, h) {
+                for (let dx = 0; dx < w; dx++)
+                    for (let dy = 0; dy < h; dy++)
+                        occupied.add((x + dx) + ':' + (y + dy));
+            }
+
+            function hasHighNeighbor(x, y) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        if (dx === 0 && dy === 0) continue;
+                        if (highCells.has((x + dx) + ':' + (y + dy))) return true;
+                    }
+                }
+                for (const [dx, dy] of [[-2,-2],[-2,2],[2,-2],[2,2]]) {
+                    if (highCells.has((x + dx) + ':' + (y + dy))) return true;
+                }
+                return false;
+            }
+
+            for (let by = 0; by < BLOCKS; by++) {
+                for (let bx = 0; bx < BLOCKS; bx++) {
+                    const baseX = 1 + bx * 4;
+                    const baseY = 1 + by * 4;
+                    const blockKey = bx + ',' + by;
+                    const blockFree = isFree(baseX, baseY, BLOCK_SIZE, BLOCK_SIZE);
+
+                    if (blockFree && FIXED_BLOCKS[blockKey]) {
+                        const fb = FIXED_BLOCKS[blockKey];
+                        occupy(baseX, baseY, BLOCK_SIZE, BLOCK_SIZE);
+                        decor.push({ x: baseX, y: baseY, w: BLOCK_SIZE, h: BLOCK_SIZE, sprite: fb.sprite, name: fb.name, zone: 'skyscraper' });
+                        continue;
+                    }
+
+                    let churchPlaced = false;
+                    let skyCount = 0;
+
+                    if (blockFree && rand() < 0.55) {
+                        let pool = BIG_POOL;
+                        if (skyCount >= 2) {
+                            pool = BIG_POOL.filter(p => p.zone !== 'skyscraper');
+                        }
+                        const chosen = pickWeighted(pool);
+                        if (chosen.zone === 'skyscraper') skyCount++;
+                        if (chosen.key === 'church') churchPlaced = true;
+                        occupy(baseX, baseY, BLOCK_SIZE, BLOCK_SIZE);
+                        decor.push({ x: baseX, y: baseY, w: BLOCK_SIZE, h: BLOCK_SIZE, sprite: chosen.key, name: chosen.name, zone: chosen.zone });
+                        continue;
+                    }
+
+                    for (let dx = 0; dx < BLOCK_SIZE; dx++) {
+                        for (let dy = 0; dy < BLOCK_SIZE; dy++) {
+                            const cx = baseX + dx;
+                            const cy = baseY + dy;
+                            if (occupied.has(cx + ':' + cy)) continue;
+                            if (rand() < 0.60) {
+                                const chosen = pickWeighted(SMALL_POOL);
+                                occupy(cx, cy, 1, 1);
+                                decor.push({ x: cx, y: cy, w: 1, h: 1, sprite: chosen.key, name: chosen.name, zone: chosen.zone });
+                            } else {
+                                let g = pickWeighted(GRASS_POOL);
+                                if (HIGH_GRASS.has(g.key) && hasHighNeighbor(cx, cy)) {
+                                    g = rand() < 0.75
+                                        ? { key: 'plain', name: 'Трава' }
+                                        : { key: 'flowers', name: 'Цветы' };
+                                }
+                                occupy(cx, cy, 1, 1);
+                                if (HIGH_GRASS.has(g.key)) highCells.add(cx + ':' + cy);
+                                decor.push({ x: cx, y: cy, w: 1, h: 1, sprite: g.key, name: g.name, zone: 'grass' });
+                            }
+                        }
+                    }
+                }
+            }
+
+            return decor;
+        }
+
+        const decorItems = generateDecor();
+        const screenBuildings = [];
+        const screenDecor = [];
+
+        function drawIsoSprite(key, gx, gy, w, h, maxHOverride, zone) {
+            const sc = spriteCache[key];
+            if (!sc) return null;
+            const { canvas: c, w: sw, h: sh } = sc;
+            if (!sw || !sh) return null;
+
+            const center = iso(gx + w / 2, gy + h / 2);
+            const front = iso(gx + w, gy + h);
+
+            let maxW;
+            if (w === 3) maxW = 3 * TILE_W * 0.80;
+            else if (w === 2) maxW = 2 * TILE_W * 0.90;
+            else maxW = TILE_W * 0.90;
+
+            const maxH = maxHOverride || (w * TILE_H * 5);
+            const ratio = Math.min(maxW / sw, maxH / sh);
+            const dw = sw * ratio;
+            const dh = sh * ratio;
+
+            const lift = (w === 3) ? 16 : 0;
+            const drawX = center.x - dw / 2;
+            const drawY = front.y - dh - lift;
+            ctx.drawImage(c, drawX, drawY, dw, dh);
+
+            return { cx: center.x, cy: front.y - lift, w: dw, h: dh, topY: front.y - dh - lift, bottomY: front.y - lift };
+        }
+
+        function drawGrassFrame(kind, gx, gy, timeMs) {
+            const cfg = GRASS_ANIM[kind];
+            const frames = grassFrames[kind];
+            if (!cfg || !frames || !frames.length) return null;
+
+            const frameIdx = Math.floor((timeMs / 1000 * cfg.fps) % cfg.frames);
+            const img = frames[frameIdx];
+            if (!img || !img.complete || !img.naturalWidth) return null;
+
+            const center = iso(gx + 0.5, gy + 0.5);
+            const front = iso(gx + 1, gy + 1);
+
+            const dw = TILE_W * 0.92;
+            const dh = TILE_W * 0.92;
+            const drawX = center.x - dw / 2;
+            const drawY = front.y - dh + 6;
+
+            ctx.drawImage(img, drawX, drawY, dw, dh);
+
+            return { cx: center.x, cy: front.y + 6, w: dw, h: dh, topY: front.y - dh + 6, bottomY: front.y + 6 };
+        }
+
+        function drawPlayerBuilding(g, level, isMe, name, id) {
+            const lvl = Math.max(1, Math.min(9, level || 1));
+            const key = 'player_b' + lvl;
+
+            const maxH = TILE_H * (1.2 + lvl * 0.55);
+            const size = drawIsoSprite(key, g.x, g.y, 1, 1, maxH);
+            if (!size) return;
+
+            if (isMe) {
+                ctx.save();
+                const glow = ctx.createRadialGradient(size.cx, size.cy - 4, 4, size.cx, size.cy - 4, 70);
+                glow.addColorStop(0, 'rgba(255, 210, 80, 0.55)');
+                glow.addColorStop(0.6, 'rgba(255, 180, 40, 0.22)');
+                glow.addColorStop(1, 'rgba(255, 180, 40, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.ellipse(size.cx, size.cy - 4, 70, 34, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            ctx.save();
+            ctx.font = 'bold 13px Inter';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const textW = ctx.measureText(name).width;
+            const padX = 8, padY = 5;
+            const boxW = textW + padX * 2;
+            const boxH = 20;
+            const bx = size.cx - boxW / 2;
+            const by = size.topY - 26;
+
+            ctx.fillStyle = isMe ? 'rgba(20, 22, 34, 0.92)' : 'rgba(20, 22, 34, 0.72)';
+            if (ctx.roundRect) {
+                ctx.beginPath();
+                ctx.roundRect(bx, by, boxW, boxH, 7);
+                ctx.fill();
+            } else {
+                ctx.fillRect(bx, by, boxW, boxH);
+            }
+
+            ctx.lineWidth = isMe ? 2 : 1;
+            ctx.strokeStyle = isMe ? '#ffcc33' : 'rgba(255,255,255,0.25)';
+            if (ctx.roundRect) {
+                ctx.beginPath();
+                ctx.roundRect(bx, by, boxW, boxH, 7);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = isMe ? '#ffd75e' : '#ffffff';
+            ctx.shadowColor = 'rgba(0,0,0,0.6)';
+            ctx.shadowBlur = 3;
+            ctx.fillText(name, size.cx, by + boxH / 2 + 1);
+            ctx.restore();
+
+            screenBuildings.push({
+                id, name,
+                screenX: size.cx * zoom + cameraX,
+                screenY: size.bottomY * zoom + cameraY,
+                topY: size.topY * zoom + cameraY,
+                bottomY: size.bottomY * zoom + cameraY,
+                halfWidth: (size.w / 2) * zoom,
+            });
+        }
+
+        function drawDecor(d, timeMs) {
+            if (d.zone === 'grass') {
+                const size = drawGrassFrame(d.sprite, d.x, d.y, timeMs);
+                if (size) {
+                    screenDecor.push({
+                        name: d.name,
+                        screenX: size.cx * zoom + cameraX,
+                        screenY: size.bottomY * zoom + cameraY,
+                        topY: size.topY * zoom + cameraY,
+                        bottomY: size.bottomY * zoom + cameraY,
+                        halfWidth: (size.w / 2) * zoom,
+                    });
+                }
+                return;
+            }
+
+            let maxH;
+            if (d.w === 3) {
+                if (d.zone === 'religion') maxH = 3 * TILE_H * 4.5;
+                else if (d.zone === 'skyscraper') maxH = 3 * TILE_H * 8;
+                else if (d.zone === 'parking') maxH = 3 * TILE_H * 1.6;
+                else if (d.zone === 'parking_multi') maxH = 3 * TILE_H * 2.4;
+                else if (d.zone === 'special') maxH = 3 * TILE_H * 3.2;
+                else if (d.zone === 'park') maxH = 3 * TILE_H * 3.0;
+                else maxH = 3 * TILE_H * 4;
+            } else {
+                maxH = 1 * TILE_H * 5;
+            }
+
+            const size = drawIsoSprite(d.sprite, d.x, d.y, d.w, d.h, maxH, d.zone);
+            if (!size) return;
+
+            screenDecor.push({
+                name: d.name,
+                screenX: size.cx * zoom + cameraX,
+                screenY: size.bottomY * zoom + cameraY,
+                topY: size.topY * zoom + cameraY,
+                bottomY: size.bottomY * zoom + cameraY,
+                halfWidth: (size.w / 2) * zoom,
+            });
+        }
+
+        function drawRoadTile(img, gx, gy) {
+            if (!img || !img.complete || !img.naturalWidth) return;
+            const center = iso(gx + 0.5, gy + 0.5);
+            const front = iso(gx + 1, gy + 1);
+            const dw = TILE_W;
+            const dh = TILE_W;
+            ctx.drawImage(img, center.x - dw / 2, front.y - dh + 20, dw, dh);
+        }
+
+        function drawRoadsModel() {
+            for (let y = 0; y < GRID; y++) {
+                for (let x = 0; x < GRID; x++) {
+                    const onX = (x % 4 === 0);
+                    const onY = (y % 4 === 0);
+                    if (!onX && !onY) continue;
+
+                    if (onX && onY) {
+                        drawRoadTile(roadImgs.cross, x, y);
+                    } else if (onX) {
+                        const variant = ((x / 4) % 2 === 0) ? 'a' : 'b';
+                        drawRoadTile(roadImgs['straight_ns_' + variant], x, y);
+                    } else {
+                        const variant = ((y / 4) % 2 === 0) ? 'a' : 'b';
+                        drawRoadTile(roadImgs['straight_ew_' + variant], x, y);
+                    }
+                }
+            }
+        }
+
+        function drawGrass() {
+            for (let x = 0; x < GRID; x++) {
+                for (let y = 0; y < GRID; y++) {
+                    const p = iso(x, y);
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(p.x + TILE_W / 2, p.y + TILE_H / 2);
+                    ctx.lineTo(p.x, p.y + TILE_H);
+                    ctx.lineTo(p.x - TILE_W / 2, p.y + TILE_H / 2);
+                    ctx.closePath();
+                    ctx.fillStyle = GROUND_COLOR;
+                    ctx.fill();
+                }
+            }
+        }
+
+        function drawCloud(cx, cy, s, alpha) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 28 * s, 0, Math.PI * 2);
+            ctx.arc(cx + 26 * s, cy + 6 * s, 22 * s, 0, Math.PI * 2);
+            ctx.arc(cx - 26 * s, cy + 8 * s, 20 * s, 0, Math.PI * 2);
+            ctx.arc(cx + 4 * s, cy - 18 * s, 20 * s, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        let cloudOffset = 0;
+        const clouds = [
+            { x: -500, y: -350, s: 1.0, a: 0.85 },
+            { x: 0, y: -420, s: 1.4, a: 0.7 },
+            { x: 400, y: -300, s: 1.1, a: 0.8 },
+            { x: -300, y: 300, s: 0.9, a: 0.6 },
+            { x: 500, y: 200, s: 1.2, a: 0.7 },
+            { x: 100, y: 400, s: 0.8, a: 0.5 },
+            { x: -600, y: 100, s: 1.3, a: 0.75 },
+            { x: 700, y: -100, s: 1.0, a: 0.65 },
+        ];
+
+        let currentTime = 0;
+
+        function draw() {
+            currentTime = performance.now();
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, W, H);
+
+            const grad = ctx.createLinearGradient(0, 0, W, H);
+            grad.addColorStop(0, '#dff1fb');
+            grad.addColorStop(0.5, '#cfe9f8');
+            grad.addColorStop(1, '#bfe0f5');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+
+            clouds.forEach(c => {
+                drawCloud(W / 2 + c.x + cloudOffset, H / 2 + c.y, c.s, c.a);
+            });
+
+            ctx.save();
+            ctx.translate(cameraX, cameraY);
+            ctx.scale(zoom, zoom);
+
+            ctx.fillStyle = 'rgba(0,0,0,0.08)';
+            ctx.beginPath();
+            ctx.ellipse(0, GRID * TILE_H / 2, GRID * TILE_W / 2 + 80, GRID * TILE_H / 2 + 40, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            drawGrass();
+            drawRoadsModel();
+
+            const allItems = [];
+            for (const d of decorItems) {
+                const depth = d.x + d.w / 2 + d.y + d.h / 2;
+                allItems.push({ depth, type: 'decor', item: d });
+            }
+            playersData.forEach(p => {
+                const g = cellToPos(p.cell);
+                const depth = g.x + 1 + g.y + 1;
+                allItems.push({ depth, type: 'player', item: p, gridPos: g });
+            });
+            allItems.sort((a, b) => a.depth - b.depth);
+
+            screenBuildings.length = 0;
+            screenDecor.length = 0;
+
+            for (const it of allItems) {
+                if (it.type === 'decor') drawDecor(it.item, currentTime);
+                else drawPlayerBuilding(it.gridPos, it.item.level, it.item.isMe, it.item.name, it.item.id);
+            }
+
+            ctx.restore();
+        }
+
+        function animate() {
+            cloudOffset += 0.2;
+            if (cloudOffset > 2000) cloudOffset = -2000;
+            draw();
+            requestAnimationFrame(animate);
+        }
+
+        const me = playersData.find(p => p.isMe);
+        if (me) {
+            const g = cellToPos(me.cell);
+            const p = iso(g.x + 1, g.y + 1);
+            cameraX = W / 2 - p.x;
+            cameraY = H / 2 - p.y;
+        } else {
+            cameraX = W / 2;
+            cameraY = H / 2;
+        }
+
+        let isDragging = false, moved = false, lastX = 0, lastY = 0;
+        wrapper.addEventListener('mousedown', (e) => { isDragging = true; moved = false; lastX = e.clientX; lastY = e.clientY; });
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - lastX, dy = e.clientY - lastY;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+            cameraX += dx; cameraY += dy;
+            lastX = e.clientX; lastY = e.clientY;
+        });
+        window.addEventListener('mouseup', () => { isDragging = false; });
+
+        wrapper.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            zoom += e.deltaY * -0.001;
+            zoom = Math.min(Math.max(0.5, zoom), 2.5);
+        }, { passive: false });
+
+        function showToast(text) {
+            toastEl.textContent = text;
+            toastEl.classList.add('active');
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => toastEl.classList.remove('active'), 2000);
+        }
+
+        canvas.addEventListener('click', (e) => {
+            if (moved) return;
+            const r = canvas.getBoundingClientRect();
+            const clickX = e.clientX - r.left;
+            const clickY = e.clientY - r.top;
+
+            for (const b of screenBuildings) {
+                if (clickX >= b.screenX - b.halfWidth && clickX <= b.screenX + b.halfWidth &&
+                    clickY >= b.topY && clickY <= b.bottomY) {
+                    window.location.href = `/site/${b.id}/`;
+                    return;
+                }
+            }
+            for (const d of screenDecor) {
+                if (clickX >= d.screenX - d.halfWidth && clickX <= d.screenX + d.halfWidth &&
+                    clickY >= d.topY && clickY <= d.bottomY) {
+                    showToast('🏛 ' + d.name);
+                    return;
+                }
+            }
+        });
+    });
+    </script>
+</body>
+</html>

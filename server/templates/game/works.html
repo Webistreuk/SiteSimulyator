@@ -1,0 +1,227 @@
+{% extends "game/base.html" %}
+{% block title %}Мои работы{% endblock %}
+{% block extra_css %}
+<style>
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .stat-card .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
+    .stat-card .val { font-size: 22px; font-weight: 800; }
+    .stat-card .val.money { color: #fdcb6e; }
+    .stat-card .val.green { color: #2ed573; }
+    .stat-card .val.blue { color: #74b9ff; }
+    .stat-card .icon { font-size: 20px; opacity: 0.5; margin-bottom: 4px; }
+
+    .tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+    .tab { padding: 12px 18px; background: transparent; border: none; color: var(--text-muted); font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; border-bottom: 2px solid transparent; transition: 0.2s; display: flex; align-items: center; gap: 6px; }
+    .tab:hover { color: var(--text-main); }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab .cnt { background: rgba(255,255,255,0.08); padding: 1px 8px; border-radius: 999px; font-size: 11px; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: 0.2s; display: flex; flex-direction: column; }
+    .card:hover { border-color: var(--accent); }
+
+    .card-preview { height: 160px; background: #1a1d27; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+    .card-preview iframe { width: 100%; height: 100%; border: none; }
+    .card-preview-placeholder { font-size: 48px; opacity: 0.3; }
+
+    .card-body { padding: 16px; display: flex; flex-direction: column; flex: 1; }
+    .card-name { font-weight: 800; font-size: 15px; margin-bottom: 4px; }
+    .card-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; }
+    .card-badge { position: absolute; top: 10px; right: 10px; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+    .card-badge.sold { background: rgba(108,92,231,0.2); color: #a29bfe; }
+    .card-badge.listed { background: rgba(46,213,115,0.2); color: #2ed573; }
+    .card-badge.draft { background: rgba(164,176,190,0.2); color: #a4b0be; }
+    .card-badge.kind { background: rgba(108,92,231,0.15); color: #a29bfe; }
+
+    .card-actions { display: flex; gap: 6px; margin-top: auto; flex-wrap: wrap; }
+    .card-actions a, .card-actions button { padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer; font-family: inherit; border: 1px solid var(--border); background: transparent; color: var(--text-main); transition: 0.2s; }
+    .card-actions a:hover, .card-actions button:hover { background: rgba(255,255,255,0.05); }
+    .card-actions .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .card-actions .primary:hover { background: var(--accent-hover); }
+    .card-actions .danger { color: #ff4757; border-color: #ff4757; }
+
+    .empty { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .empty .icon { font-size: 64px; opacity: 0.3; margin-bottom: 16px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>📁 Мои работы</h1>
+        <div class="subtitle">Все ваши дизайны, сайты и активные лоты на рынке</div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="icon">🎨</div>
+            <div class="lbl">Дизайнов</div>
+            <div class="val">{{ stats.designs_count }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">🛒</div>
+            <div class="lbl">На рынке</div>
+            <div class="val green">{{ stats.designs_listed }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">💰</div>
+            <div class="lbl">Продано</div>
+            <div class="val green">{{ stats.designs_sold }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">🌐</div>
+            <div class="lbl">Сайтов</div>
+            <div class="val blue">{{ stats.sites_count }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">📋</div>
+            <div class="lbl">Лотов</div>
+            <div class="val">{{ stats.listings_count }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">💎</div>
+            <div class="lbl">Стоимость дизайнов</div>
+            <div class="val money">{{ stats.total_design_value }}</div>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab active" onclick="switchTab('designs', this)">🎨 Дизайны <span class="cnt">{{ stats.designs_count }}</span></button>
+        <button class="tab" onclick="switchTab('sites', this)">🌐 Сайты <span class="cnt">{{ stats.sites_count }}</span></button>
+        <button class="tab" onclick="switchTab('listings', this)">🛒 Лоты на рынке <span class="cnt">{{ stats.listings_count }}</span></button>
+    </div>
+
+    <!-- Дизайны -->
+    <div class="tab-content active" id="tab-designs">
+        {% if designs %}
+        <div class="grid">
+            {% for d in designs %}
+            <div class="card">
+                <div class="card-preview">
+                    {% if d.preview_html %}
+                    <iframe src="{% url 'design_raw' d.id %}" sandbox="allow-same-origin"></iframe>
+                    {% else %}
+                    <div class="card-preview-placeholder">🎨</div>
+                    {% endif %}
+                    {% if d.is_sold %}<span class="card-badge sold">Продан</span>
+                    {% elif d.is_listed %}<span class="card-badge listed">На рынке</span>
+                    {% else %}<span class="card-badge draft">Черновик</span>{% endif %}
+                </div>
+                <div class="card-body">
+                    <div class="card-name">{{ d.title }}</div>
+                    <div class="card-meta">{{ d.style }} · кач. {{ d.quality }} · {{ d.price }} 💰</div>
+                    <div class="card-actions">
+                        <a href="{% url 'design_preview' d.id %}" target="_blank" class="primary">👁 Открыть</a>
+                        {% if not d.is_sold and not d.is_listed %}
+                        <a href="{% url 'market_create' %}?kind=design&design_id={{ d.id }}">🛒 Продать</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">
+            <div class="icon">🎨</div>
+            <div>Дизайнов пока нет. {% if profile.role == 'designer' %}<a href="{% url 'designer_studio' %}" style="color: var(--accent);">Открыть студию →</a>{% endif %}</div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Сайты -->
+    <div class="tab-content" id="tab-sites">
+        {% if sites %}
+        <div class="grid">
+            {% for s in sites %}
+            <div class="card">
+                <div class="card-preview" style="background: {{ s.bg_color }};">
+                    <div style="font-size: 48px; font-weight: 800; color: rgba(0,0,0,0.15);">{{ s.title|first|upper }}</div>
+                </div>
+                <div class="card-body">
+                    <div class="card-name">{{ s.title }} {% if s.is_current %}⭐{% endif %}</div>
+                    <div class="card-meta">👥 {{ s.traffic }} · 🛡 {{ s.effective_defense }} · ⭐ ур. {{ s.level }}</div>
+                    <div class="card-meta">🔒 {{ s.domain_display }}</div>
+                    <div class="card-actions">
+                        <a href="{% url 'player_site_page_id' profile.id s.id %}" target="_blank" class="primary">👁 Открыть</a>
+                        <a href="{% url 'site_manage_id' s.id %}">📊 Дашборд</a>
+                        <a href="{% url 'site_editor_id' profile.id s.id %}">✏️ Редактор</a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">
+            <div class="icon">🌐</div>
+            <div>Сайтов пока нет. <a href="{% url 'servers_list' %}" style="color: var(--accent);">Создать →</a></div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Лоты -->
+    <div class="tab-content" id="tab-listings">
+        {% if listings %}
+        <div class="grid">
+            {% for l in listings %}
+            <div class="card">
+                <div class="card-preview">
+                    <div class="card-preview-placeholder">
+                        {% if l.kind == 'design' %}🎨
+                        {% elif l.kind == 'site' %}🌐
+                        {% elif l.kind == 'marketing' %}📈
+                        {% elif l.kind == 'law' %}⚖️
+                        {% elif l.kind == 'hack' %}🕶️
+                        {% else %}📦{% endif %}
+                    </div>
+                    <span class="card-badge kind">{{ l.get_kind_display }}</span>
+                </div>
+                <div class="card-body">
+                    <div class="card-name">{{ l.title }}</div>
+                    <div class="card-meta" style="color: #fdcb6e; font-weight: 700;">{{ l.price }} 💰</div>
+                    <div class="card-meta">{{ l.created_at|date:"d.m.Y" }}</div>
+                    <div class="card-actions">
+                        <a href="{% url 'market' %}" class="primary">👁 На рынке</a>
+                        <button class="danger" onclick="cancelListing({{ l.id }})">🗑 Снять</button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">
+            <div class="icon">📦</div>
+            <div>Активных лотов нет. <a href="{% url 'market_create' %}" style="color: var(--accent);">Создать →</a></div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function switchTab(name, el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+}
+
+async function cancelListing(id) {
+    if (!confirm('Снять лот с рынка?')) return;
+    const r = await fetch(`/market/cancel/${id}/`, {
+        method: 'POST',
+        headers: {'X-CSRFToken': getCookie('csrftoken')},
+    });
+    const j = await r.json();
+    if (j.ok) location.reload();
+    else toast(j.error || 'Ошибка');
+}
+
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

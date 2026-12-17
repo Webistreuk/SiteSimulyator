@@ -1,0 +1,75 @@
+{% extends "game/base.html" %}
+{% block title %}Чат · {{ alliance.name }}{% endblock %}
+{% block extra_css %}
+<style>
+    .chat-wrap { max-width: 900px; margin: 0 auto; }
+    .chat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; height: 60vh; overflow-y: auto; margin-bottom: 16px; }
+    .msg { margin-bottom: 12px; display: flex; gap: 10px; align-items: flex-start; }
+    .msg-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; flex-shrink: 0; }
+    .msg-body { flex: 1; }
+    .msg-author { font-weight: 700; font-size: 13px; color: var(--accent); }
+    .msg-time { color: var(--text-muted); font-size: 11px; margin-left: 8px; }
+    .msg-text { font-size: 14px; line-height: 1.5; margin-top: 2px; word-break: break-word; }
+    .chat-input { display: flex; gap: 8px; }
+    .chat-input input { flex: 1; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text-main); font-size: 14px; font-family: inherit; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="chat-wrap">
+        <div class="page-head">
+            <a href="{% url 'alliance_detail' alliance.id %}" style="color: var(--text-muted); text-decoration: none; font-size: 13px;">← {{ alliance.name }}</a>
+            <h1 style="margin-top: 8px;">💬 Чат альянса</h1>
+        </div>
+
+        <div class="chat-box" id="chat-box">
+            {% for m in messages %}
+            <div class="msg">
+                <div class="msg-avatar">{{ m.author.display_name|first|upper }}</div>
+                <div class="msg-body">
+                    <div><span class="msg-author">{{ m.author.display_name }}</span><span class="msg-time">{{ m.created_at|date:"d.m H:i" }}</span></div>
+                    <div class="msg-text">{{ m.text }}</div>
+                </div>
+            </div>
+            {% empty %}
+            <div style="text-align: center; padding: 60px 20px; color: var(--text-muted);">Сообщений пока нет. Начните диалог!</div>
+            {% endfor %}
+        </div>
+
+        <div class="chat-input">
+            <input id="msg-input" placeholder="Написать сообщение..." maxlength="1000" autofocus>
+            <button class="btn-primary-lg" onclick="sendMsg()">➤ Отправить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const ALLIANCE_ID = {{ alliance.id }};
+const chatBox = document.getElementById('chat-box');
+chatBox.scrollTop = chatBox.scrollHeight;
+
+function sendMsg() {
+    const input = document.getElementById('msg-input');
+    const text = input.value.trim();
+    if (!text) return;
+    fetch(`/alliances/${ALLIANCE_ID}/chat/send/`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+        body: JSON.stringify({ text }),
+    }).then(r => r.json()).then(j => {
+        if (j.ok) { input.value = ''; location.reload(); }
+        else toast(j.error || 'Ошибка');
+    });
+}
+
+document.getElementById('msg-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') sendMsg();
+});
+
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,201 @@
+{% extends "game/base.html" %}
+{% block title %}Шаблоны сайтов{% endblock %}
+{% block extra_css %}
+<style>
+    .tf-wrap { display: grid; grid-template-columns: 220px 1fr; gap: 24px; }
+    @media (max-width: 900px) { .tf-wrap { grid-template-columns: 1fr; } }
+
+    .tf-sidebar { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; height: fit-content; position: sticky; top: 80px; }
+    .tf-sidebar h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 10px; font-weight: 700; }
+    .tf-cat { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 8px; color: var(--text-muted); text-decoration: none; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .tf-cat:hover { background: rgba(255,255,255,0.05); color: var(--text-main); }
+    .tf-cat.active { background: rgba(108,92,231,0.15); color: var(--accent); }
+    .tf-cat .cnt { font-size: 11px; opacity: 0.7; }
+
+    .tf-topbar { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; flex-wrap: wrap; }
+    .tf-search { flex: 1; min-width: 200px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text-main); font-size: 14px; font-family: inherit; }
+    .tf-search:focus { outline: none; border-color: var(--accent); }
+    .tf-sort { display: flex; gap: 4px; }
+    .tf-sort button { padding: 8px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .tf-sort button:hover { color: var(--text-main); }
+    .tf-sort button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .tf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+
+    .tf-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: 0.2s; display: flex; flex-direction: column; }
+    .tf-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(108,92,231,0.15); }
+
+    .tf-preview { height: 160px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 48px; color: rgba(0,0,0,0.2); }
+    .tf-preview-shop { background: linear-gradient(135deg, #fef9e7, #fdebd0); }
+    .tf-preview-tech { background: linear-gradient(135deg, #ffffff, #e8f4fd); }
+    .tf-preview-restaurant { background: linear-gradient(135deg, #fef5e7, #fdebd0); }
+    .tf-preview-portfolio { background: linear-gradient(135deg, #f3e8ff, #e8d5ff); }
+    .tf-preview-blog { background: linear-gradient(135deg, #e8f5e9, #d4f1d6); }
+    .tf-preview-default { background: linear-gradient(135deg, #f1f3f8, #e8eaf0); }
+
+    .tf-badge-featured { position: absolute; top: 10px; right: 10px; background: #f7b731; color: #000; font-size: 9px; font-weight: 800; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .tf-badge-free { position: absolute; top: 10px; left: 10px; background: #2ed573; color: #062b16; font-size: 9px; font-weight: 800; padding: 3px 8px; border-radius: 6px; text-transform: uppercase; }
+
+    .tf-body { padding: 16px; display: flex; flex-direction: column; flex: 1; }
+    .tf-name { font-weight: 800; font-size: 15px; margin-bottom: 4px; }
+    .tf-desc { color: var(--text-muted); font-size: 12px; line-height: 1.5; flex: 1; margin-bottom: 12px; }
+    .tf-meta { font-size: 11px; color: var(--text-muted); margin-bottom: 12px; display: flex; gap: 12px; flex-wrap: wrap; }
+    .tf-apply { width: 100%; padding: 10px 14px; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .tf-apply:hover { background: var(--accent-hover); }
+
+    .tf-empty { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .tf-empty .icon { font-size: 64px; opacity: 0.3; margin-bottom: 16px; }
+
+    /* Модалка применения */
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; display: none; align-items: center; justify-content: center; padding: 20px; }
+    .modal-bg.show { display: flex; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; max-width: 500px; width: 100%; }
+    .modal h3 { font-size: 18px; font-weight: 800; margin-bottom: 12px; }
+    .modal p { color: var(--text-muted); font-size: 14px; margin-bottom: 16px; line-height: 1.5; }
+    .modal select { width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text-main); font-size: 14px; font-family: inherit; margin-bottom: 12px; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>📐 Шаблоны сайтов</h1>
+        <div class="subtitle">Готовые шаблоны для быстрого старта. Выберите подходящий — и примените к своему сайту.</div>
+    </div>
+
+    <div class="tf-wrap">
+        <aside class="tf-sidebar">
+            <h3>Категории</h3>
+            <a href="?" class="tf-cat {% if not category %}active{% endif %}">
+                <span>🌐 Все</span>
+                <span class="cnt">{{ templates|length }}</span>
+            </a>
+            {% for c in categories %}
+            <a href="?category={{ c.category }}" class="tf-cat {% if category == c.category %}active{% endif %}">
+                <span>{% if c.category == 'shop' %}🛒
+                      {% elif c.category == 'tech' %}💻
+                      {% elif c.category == 'restaurant' %}☕
+                      {% elif c.category == 'portfolio' %}🎨
+                      {% elif c.category == 'blog' %}📝
+                      {% else %}🌐{% endif %} {{ c.category|capfirst }}</span>
+                <span class="cnt">{{ c.count }}</span>
+            </a>
+            {% endfor %}
+
+            <h3 style="margin-top: 20px;">Совет</h3>
+            <div style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">
+                💡 Применение шаблона заменит все блоки выбранного сайта. Потом можно доредактировать в редакторе.
+            </div>
+        </aside>
+
+        <main>
+            <div class="tf-topbar">
+                <input id="tf-search" class="tf-search" placeholder="🔍 Поиск по названию и описанию..." value="{{ search }}" onkeydown="if(event.key==='Enter') doSearch()">
+                <div class="tf-sort">
+                    <button class="{% if sort == 'popular' %}active{% endif %}" onclick="setSort('popular')">🔥 Популярные</button>
+                    <button class="{% if sort == 'new' %}active{% endif %}" onclick="setSort('new')">🆕 Новые</button>
+                    <button class="{% if sort == 'name' %}active{% endif %}" onclick="setSort('name')">🔤 По имени</button>
+                </div>
+            </div>
+
+            {% if templates %}
+            <div class="tf-grid">
+                {% for t in templates %}
+                <div class="tf-card" data-cat="{{ t.category }}">
+                    <div class="tf-preview tf-preview-{{ t.category }}">
+                        {% if t.category == 'shop' %}🛒
+                        {% elif t.category == 'tech' %}💻
+                        {% elif t.category == 'restaurant' %}☕
+                        {% elif t.category == 'portfolio' %}🎨
+                        {% elif t.category == 'blog' %}📝
+                        {% else %}🌐{% endif %}
+                        {% if forloop.first %}<span class="tf-badge-featured">TOP</span>{% endif %}
+                        {% if t.is_system %}<span class="tf-badge-free">FREE</span>{% endif %}
+                    </div>
+                    <div class="tf-body">
+                        <div class="tf-name">{{ t.name }}</div>
+                        <div class="tf-desc">{{ t.description|default:"Готовый шаблон для вашего сайта" }}</div>
+                        <div class="tf-meta">
+                            <span>📊 {{ t.uses }} прим.</span>
+                            <span>📦 {{ t.blocks|length }} блоков</span>
+                        </div>
+                        <button class="tf-apply" onclick="openApply({{ t.id }}, '{{ t.name|escapejs }}')">Применить</button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="tf-empty">
+                <div class="icon">📐</div>
+                <div>{% if search %}По запросу «{{ search }}» ничего не найдено{% else %}Шаблонов пока нет{% endif %}</div>
+            </div>
+            {% endif %}
+        </main>
+    </div>
+</div>
+
+<!-- Модалка применения -->
+<div class="modal-bg" id="apply-modal">
+    <div class="modal">
+        <h3>📐 Применить шаблон</h3>
+        <p>Выберите сайт, к которому применить шаблон <b id="tpl-name"></b>. Все текущие блоки сайта будут заменены.</p>
+        <select id="apply-site">
+            {% for s in my_sites %}
+            <option value="{{ s.id }}">{{ s.title }}{% if s.is_current %} ⭐{% endif %}</option>
+            {% endfor %}
+        </select>
+        <div class="modal-actions">
+            <button class="btn-ghost-lg" onclick="closeApply()">Отмена</button>
+            <button class="btn-primary-lg" onclick="doApply()">Применить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let pendingTemplateId = null;
+
+function openApply(id, name) {
+    pendingTemplateId = id;
+    document.getElementById('tpl-name').textContent = name;
+    document.getElementById('apply-modal').classList.add('show');
+}
+function closeApply() {
+    document.getElementById('apply-modal').classList.remove('show');
+    pendingTemplateId = null;
+}
+function doApply() {
+    if (!pendingTemplateId) return;
+    const siteId = document.getElementById('apply-site').value;
+    const fd = new FormData();
+    fd.append('site_id', siteId);
+    fetch(`/templates/${pendingTemplateId}/apply/`, {
+        method: 'POST',
+        headers: {'X-CSRFToken': getCookie('csrftoken')},
+        body: fd,
+    }).then(r => r.json()).then(j => {
+        if (j.ok) {
+            toast('Шаблон применён!');
+            setTimeout(() => window.location.href = `/site/{{ profile.id }}/${j.site_id}/`, 600);
+        } else {
+            toast(j.error || 'Ошибка');
+        }
+    });
+}
+function doSearch() {
+    const params = new URLSearchParams(location.search);
+    const search = document.getElementById('tf-search').value.trim();
+    if (search) params.set('search', search); else params.delete('search');
+    location.search = params.toString();
+}
+function setSort(sort) {
+    const params = new URLSearchParams(location.search);
+    params.set('sort', sort);
+    location.search = params.toString();
+}
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

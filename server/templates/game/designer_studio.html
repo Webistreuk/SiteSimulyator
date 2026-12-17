@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Дизайн-студия · Figma-like</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+    :root { --bg:#0a0b10; --panel:#141722; --text:#f1f2f6; --border:#2f3542; --accent:#6c5ce7; --surface:#141722; --surface-hover:#1c2133; --accent-hover:#8174f0; --text-main:#f1f2f6; --text-muted:#a4b0be; --danger:#ff4757; --success:#2ed573; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+    .workspace { flex:1; display:flex; overflow:hidden; }
+    .sidebar { width:240px; background:var(--panel); border-right:1px solid var(--border); padding:16px; overflow-y:auto; }
+    .sidebar h3 { font-size:12px; letter-spacing:1px; color:#a4b0be; margin-bottom:10px; text-transform:uppercase; }
+    .el-btn { display:block; width:100%; padding:10px; margin-bottom:8px; background:rgba(255,255,255,0.05); border:1px solid var(--border); color:#fff; border-radius:6px; cursor:pointer; font-size:14px; text-align:left; }
+    .el-btn:hover { background:rgba(108,92,231,0.2); border-color:var(--accent); }
+    .canvas-wrap { flex:1; background:#1c1f2b; overflow:auto; display:flex; justify-content:center; align-items:center; padding:20px; }
+    #canvas { position:relative; width:900px; height:600px; background:#fff; box-shadow:0 0 40px rgba(0,0,0,0.6); overflow:hidden; border:2px solid #2f3542; }
+    .props { width:280px; background:var(--panel); border-left:1px solid var(--border); padding:16px; overflow-y:auto; }
+    .props label { display:block; font-size:12px; color:#a4b0be; margin-top:12px; margin-bottom:4px; }
+    .props input, .props select { width:100%; padding:8px; background:#0a0b10; color:#fff; border:1px solid var(--border); border-radius:6px; font-size:13px; }
+    .props .row { display:flex; gap:8px; }
+    .props .row > div { flex:1; }
+    .save-bar { padding:12px 20px; background:var(--panel); border-top:1px solid var(--border); display:flex; gap:10px; align-items:center; }
+    .save-bar input { padding:8px; background:#0a0b10; color:#fff; border:1px solid var(--border); border-radius:6px; font-size:13px; }
+    .save-bar button { padding:10px 20px; background:var(--accent); color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:700; }
+    .save-bar button:hover { background:#8174f0; }
+    .el { position:absolute; display:flex; align-items:center; justify-content:center; cursor:move; user-select:none; overflow:hidden; }
+    .hint { position:absolute; bottom:8px; right:8px; color:#6b7280; font-size:11px; pointer-events:none; }
+</style>
+</head>
+<body>
+
+{% include 'game/_nav.html' %}
+
+<div class="workspace">
+    <div class="sidebar">
+        <h3>Элементы</h3>
+        <button class="el-btn" onclick="addEl('rect')">⬛ Прямоугольник</button>
+        <button class="el-btn" onclick="addEl('text')">🅣 Текст</button>
+        <button class="el-btn" onclick="addEl('button')">🔘 Кнопка</button>
+        <button class="el-btn" onclick="addEl('section')">📦 Секция</button>
+        <button class="el-btn" onclick="addEl('image')">🖼 Картинка</button>
+        <h3 style="margin-top:20px;">Фон</h3>
+        <input type="color" id="bgColor" value="#ffffff" onchange="state.bgColor = this.value; render();" style="width:100%;padding:0;height:40px;border:none;background:none;">
+        <h3 style="margin-top:20px;">Порядок</h3>
+        <button class="el-btn" onclick="raiseSelected()">⬆ Наверх</button>
+        <button class="el-btn" onclick="lowerSelected()">⬇ Вниз</button>
+        <button class="el-btn" onclick="centerAll()">🎯 Центрировать всё</button>
+    </div>
+    <div class="canvas-wrap">
+        <div id="canvas"><span class="hint">Холст 900×600</span></div>
+    </div>
+    <div class="props" id="props"></div>
+</div>
+<div class="save-bar">
+    <input id="d-title" placeholder="Название дизайна" style="flex:1;" maxlength="120">
+    <select id="d-style"><option value="minimal">Minimal</option><option value="neon">Neon</option><option value="classic">Classic</option><option value="modern">Modern</option></select>
+    <input id="d-price" type="number" value="200" min="10" placeholder="Цена" style="width:100px;">
+    <input id="d-quality" type="number" value="5" min="1" max="9" placeholder="Качество" style="width:110px;">
+    <button onclick="saveDesign()">💾 Сохранить</button>
+</div>
+
+<script>
+const CANVAS_W = 900;
+const CANVAS_H = 600;
+const MIN_SIZE = 10;
+
+const state = { elements: [], selected: null, bgColor: '#ffffff' };
+const canvasEl = document.getElementById('canvas');
+const propsEl = document.getElementById('props');
+
+function clampEl(el) {
+    el.w = Math.max(MIN_SIZE, Math.min(CANVAS_W, el.w));
+    el.h = Math.max(MIN_SIZE, Math.min(CANVAS_H, el.h));
+    el.x = Math.max(0, Math.min(CANVAS_W - el.w, el.x));
+    el.y = Math.max(0, Math.min(CANVAS_H - el.h, el.y));
+}
+
+function addEl(type) {
+    const defaults = {
+        rect: { x: 100, y: 100, w: 200, h: 120, bg: '#6c5ce7', color: '#fff', text: '', fontSize: 14, radius: 8 },
+        text: { x: 100, y: 100, w: 250, h: 60, bg: 'transparent', color: '#111', text: 'Ваш текст', fontSize: 28, radius: 0 },
+        button: { x: 100, y: 100, w: 160, h: 48, bg: '#6c5ce7', color: '#fff', text: 'Кнопка', fontSize: 16, radius: 8 },
+        section: { x: 50, y: 50, w: 800, h: 200, bg: '#f1f3f8', color: '#111', text: '', fontSize: 14, radius: 12 },
+        image: { x: 100, y: 100, w: 200, h: 150, bg: '#d1d5db', color: '#6b7280', text: 'Фото', fontSize: 14, radius: 8 }
+    }[type];
+    const el = { id: Date.now() + Math.random(), type, ...defaults };
+    el.x = Math.round((CANVAS_W - el.w) / 2);
+    el.y = Math.round((CANVAS_H - el.h) / 2);
+    clampEl(el);
+    state.elements.push(el);
+    state.selected = el.id;
+    render();
+    renderProps();
+}
+
+function render() {
+    canvasEl.style.background = state.bgColor;
+    canvasEl.innerHTML = '';
+    const hint = document.createElement('span');
+    hint.className = 'hint';
+    hint.textContent = 'Холст 900×600';
+    canvasEl.appendChild(hint);
+
+    state.elements.forEach(el => {
+        const div = document.createElement('div');
+        div.className = 'el';
+        div.style.left = el.x + 'px'; div.style.top = el.y + 'px';
+        div.style.width = el.w + 'px'; div.style.height = el.h + 'px';
+        div.style.background = el.bg; div.style.color = el.color;
+        div.style.fontSize = el.fontSize + 'px'; div.style.borderRadius = el.radius + 'px';
+        div.style.fontWeight = (el.type === 'button' || el.type === 'text') ? '700' : '400';
+        if (el.type === 'text') div.style.justifyContent = 'flex-start';
+        if (state.selected === el.id) div.style.outline = '2px solid #ff3b6b';
+        div.textContent = el.text;
+        div.onclick = (e) => { e.stopPropagation(); state.selected = el.id; render(); renderProps(); };
+        div.onmousedown = (e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            const sx = e.clientX, sy = e.clientY, ox = el.x, oy = el.y;
+            const move = (me) => {
+                el.x = ox + me.clientX - sx;
+                el.y = oy + me.clientY - sy;
+                clampEl(el);
+                render();
+            };
+            const up = () => {
+                document.removeEventListener('mousemove', move);
+                document.removeEventListener('mouseup', up);
+                renderProps();
+            };
+            document.addEventListener('mousemove', move);
+            document.addEventListener('mouseup', up);
+        };
+        canvasEl.appendChild(div);
+    });
+}
+
+function renderProps() {
+    const el = state.elements.find(e => e.id === state.selected);
+    if (!el) { propsEl.innerHTML = '<p style="color:#a4b0be;font-size:13px;">Кликните по элементу, чтобы редактировать</p>'; return; }
+    propsEl.innerHTML = `
+        <h3 style="font-size:12px;letter-spacing:1px;color:#a4b0be;text-transform:uppercase;margin-bottom:10px;">Свойства</h3>
+        <label>Текст</label>
+        <input id="p-text" value="${el.text.replace(/"/g, '&quot;')}" oninput="upd('text', this.value)">
+        <div class="row">
+            <div><label>X</label><input type="number" value="${el.x}" oninput="upd('x', +this.value)"></div>
+            <div><label>Y</label><input type="number" value="${el.y}" oninput="upd('y', +this.value)"></div>
+        </div>
+        <div class="row">
+            <div><label>Ш</label><input type="number" value="${el.w}" oninput="upd('w', +this.value)"></div>
+            <div><label>В</label><input type="number" value="${el.h}" oninput="upd('h', +this.value)"></div>
+        </div>
+        <label>Фон</label>
+        <input type="color" value="${el.bg === 'transparent' ? '#ffffff' : el.bg}" oninput="upd('bg', this.value)">
+        <label>Цвет текста</label>
+        <input type="color" value="${el.color}" oninput="upd('color', this.value)">
+        <label>Размер шрифта</label>
+        <input type="number" value="${el.fontSize}" min="8" max="120" oninput="upd('fontSize', +this.value)">
+        <label>Скругление</label>
+        <input type="number" value="${el.radius}" min="0" max="100" oninput="upd('radius', +this.value)">
+        <button onclick="delEl()" style="margin-top:16px;width:100%;padding:10px;background:#ff4757;color:#fff;border:none;border-radius:6px;cursor:pointer;">🗑 Удалить элемент</button>
+    `;
+}
+
+function upd(key, val) {
+    const el = state.elements.find(e => e.id === state.selected);
+    if (!el) return;
+    if (key === 'w' || key === 'h') {
+        el[key] = Math.max(MIN_SIZE, val || MIN_SIZE);
+    } else if (key === 'x' || key === 'y') {
+        el[key] = val || 0;
+    } else if (key === 'fontSize') {
+        el[key] = Math.max(8, Math.min(120, val || 8));
+    } else if (key === 'radius') {
+        el[key] = Math.max(0, Math.min(100, val || 0));
+    } else {
+        el[key] = val;
+    }
+    clampEl(el);
+    render();
+}
+
+function delEl() {
+    state.elements = state.elements.filter(e => e.id !== state.selected);
+    state.selected = null;
+    render(); renderProps();
+}
+
+function raiseSelected() {
+    const i = state.elements.findIndex(e => e.id === state.selected);
+    if (i < 0 || i === state.elements.length - 1) return;
+    const [el] = state.elements.splice(i, 1);
+    state.elements.push(el);
+    render();
+}
+
+function lowerSelected() {
+    const i = state.elements.findIndex(e => e.id === state.selected);
+    if (i <= 0) return;
+    const [el] = state.elements.splice(i, 1);
+    state.elements.unshift(el);
+    render();
+}
+
+function centerAll() {
+    state.elements.forEach(el => {
+        el.x = Math.round((CANVAS_W - el.w) / 2);
+        el.y = Math.round((CANVAS_H - el.h) / 2);
+        clampEl(el);
+    });
+    render(); renderProps();
+}
+
+function generateHTML() {
+    const body = state.elements.map(el => {
+        const justify = el.type === 'text' ? 'flex-start' : 'center';
+        return `<div style="position:absolute;left:${el.x}px;top:${el.y}px;width:${el.w}px;height:${el.h}px;background:${el.bg};color:${el.color};font-size:${el.fontSize}px;border-radius:${el.radius}px;display:flex;align-items:center;justify-content:${justify};font-weight:${(el.type==='text'||el.type==='button')?'700':'400'};overflow:hidden;">${el.text}</div>`;
+    }).join('');
+    return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Дизайн</title><style>body{margin:0;background:${state.bgColor};font-family:Inter,sans-serif;position:relative;min-height:600px;}</style></head><body>${body}</body></html>`;
+}
+
+async function saveDesign() {
+    const title = (document.getElementById('d-title').value || '').trim();
+    const style = document.getElementById('d-style').value;
+    const price = parseInt(document.getElementById('d-price').value) || 100;
+    const quality = parseInt(document.getElementById('d-quality').value) || 5;
+
+    if (!title) { alert('Введите название дизайна'); return; }
+    if (state.elements.length === 0) { alert('Добавьте хотя бы один элемент на холст'); return; }
+    if (price < 10) { alert('Минимальная цена — 10 монет'); return; }
+    if (quality < 1 || quality > 9) { alert('Качество должно быть 1..9'); return; }
+
+    const html = generateHTML();
+    if (html.length > 200000) { alert('Слишком большой макет (>200 КБ)'); return; }
+
+    const r = await fetch('/api/tools/designer/save/', {
+        method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')},
+        body: JSON.stringify({ title, style, quality, price, preview_html: html, description: '' })
+    });
+    const j = await r.json();
+    if (j.ok) {
+        alert('Дизайн сохранён! ID: ' + j.id + '\nЗагляните в «Мои работы», чтобы выставить на рынок.');
+    } else {
+        alert('Ошибка: ' + (j.error || '?'));
+    }
+}
+
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+
+render(); renderProps();
+</script>
+</body>
+</html>

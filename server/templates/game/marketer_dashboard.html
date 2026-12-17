@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Аналитика · Маркетолог</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+    :root { --bg:#0a0b10; --panel:#141722; --text:#f1f2f6; --border:#2f3542; --accent:#6c5ce7; --surface:#141722; --surface-hover:#1c2133; --accent-hover:#8174f0; --text-main:#f1f2f6; --text-muted:#a4b0be; --danger:#ff4757; --success:#2ed573; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family:'Inter',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    .container { max-width:1100px; margin:24px auto; padding:0 20px; width:100%; }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:16px; margin-bottom:24px; }
+    .stat { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:20px; }
+    .stat .label { font-size:12px; color:#a4b0be; text-transform:uppercase; letter-spacing:1px; }
+    .stat .value { font-size:28px; font-weight:800; margin-top:6px; color:#8174f0; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:16px; }
+    .card h3 { margin-bottom:14px; font-size:16px; }
+    .card input, .card select { width:100%; padding:10px; background:#0a0b10; color:#fff; border:1px solid var(--border); border-radius:6px; font-size:14px; margin-bottom:10px; font-family:inherit; }
+    .card button { padding:12px 24px; background:var(--accent); color:#fff; border:none; border-radius:6px; cursor:pointer; font-weight:700; font-family:inherit; }
+    .card button:hover { background:#8174f0; }
+    .card button:disabled { opacity:0.5; cursor:not-allowed; }
+    .site-row { display:flex; justify-content:space-between; padding:12px; border-bottom:1px solid var(--border); align-items:center; }
+    .bar { height:8px; background:#6c5ce7; border-radius:4px; margin-top:6px; transition: width 0.3s; }
+    .own { color:#ff4757; font-size:12px; }
+</style>
+</head>
+<body>
+
+{% include 'game/_nav.html' %}
+
+<div class="container">
+    <div class="stats">
+        <div class="stat"><div class="label">Монеты</div><div class="value" id="my-coins">{{ profile.coins }}</div></div>
+        <div class="stat"><div class="label">Репутация</div><div class="value">{{ profile.reputation }}</div></div>
+        <div class="stat"><div class="label">Мой ID</div><div class="value">{{ profile.id }}</div></div>
+        <div class="stat"><div class="label">Сайтов в городе</div><div class="value">{{ sites|length }}</div></div>
+    </div>
+
+    <div class="card">
+        <h3>🚀 Запустить рекламную кампанию</h3>
+        <p style="color:#a4b0be;font-size:13px;margin-bottom:12px;">
+            Списывает ваши монеты, увеличивает трафик сайту-цели. Прирост = бюджет / 5 (минимум +10). Минимум — 10 монет.
+        </p>
+        <select id="target-site">
+            {% for s in sites %}
+            <option value="{{ s.id }}" data-owner="{{ s.player_id }}" data-traffic="{{ s.traffic }}">
+                {{ s.player.display_name }} — {{ s.title }} (трафик: {{ s.traffic }}, защита: {{ s.effective_defense }})
+            </option>
+            {% endfor %}
+        </select>
+        <input id="camp-title" placeholder="Название кампании" value="Реклама в соцсетях" maxlength="120">
+        <input id="camp-budget" type="number" min="10" value="50" placeholder="Бюджет (монеты)">
+        <button id="btn-camp" onclick="runCampaign()">Запустить кампанию</button>
+    </div>
+
+    <div class="card">
+        <h3>📊 Сайты в городе</h3>
+        {% for s in sites %}
+        <div class="site-row">
+            <div>
+                <b>{{ s.title }}</b>
+                {% if s.player_id == profile.id %}<span class="own">(ваш)</span>{% endif %}
+                <div style="font-size:12px;color:#a4b0be;">
+                    {{ s.player.display_name }} · защита {{ s.effective_defense }} · ур. {{ s.level }}
+                </div>
+            </div>
+            <div style="width:200px;">
+                <div style="font-size:13px;text-align:right;">трафик: <b>{{ s.traffic }}</b></div>
+                <div class="bar" style="width:{{ s.traffic|default:0 }}%"></div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+const MY_ID = {{ profile.id }};
+
+function validateCampaign() {
+    const sel = document.getElementById('target-site');
+    const opt = sel.options[sel.selectedIndex];
+    const ownerId = opt ? parseInt(opt.dataset.owner) : -1;
+    const budget = parseInt(document.getElementById('camp-budget').value) || 0;
+    const coins = parseInt(document.getElementById('my-coins').textContent) || 0;
+
+    if (ownerId === MY_ID) { alert('Нельзя рекламировать свой сайт'); return false; }
+    if (budget < 10) { alert('Минимальный бюджет — 10 монет'); return false; }
+    if (budget > coins) { alert('Недостаточно монет. У вас: ' + coins); return false; }
+    return true;
+}
+
+async function runCampaign() {
+    if (!validateCampaign()) return;
+    const site_id = document.getElementById('target-site').value;
+    const title = document.getElementById('camp-title').value.trim() || 'Кампания';
+    const budget = parseInt(document.getElementById('camp-budget').value) || 50;
+
+    const btn = document.getElementById('btn-camp');
+    btn.disabled = true;
+
+    const r = await fetch('/api/tools/marketer/campaign/', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')},
+        body: JSON.stringify({ site_id, title, budget })
+    });
+    const j = await r.json();
+    btn.disabled = false;
+    if (j.ok) {
+        alert('Кампания запущена! Прирост трафика: +' + j.boost);
+        location.reload();
+    } else {
+        alert('Ошибка: ' + (j.error || '?'));
+    }
+}
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+</body>
+</html>

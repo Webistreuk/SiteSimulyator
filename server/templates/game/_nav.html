@@ -1,0 +1,62 @@
+<style>
+    .osa-nav { background: var(--surface, #141722); border-bottom: 1px solid var(--border, #2f3542); padding: 12px 0; position: sticky; top: 0; z-index: 50; font-family: 'Inter', sans-serif; }
+    .osa-nav .osa-container { max-width: 1400px; margin: 0 auto; padding: 0 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .osa-nav .logo { font-size: 20px; font-weight: 800; color: var(--accent, #6c5ce7); text-decoration: none; white-space: nowrap; }
+    .osa-nav .nav-links { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .osa-nav .nav-links a { color: var(--text-main, #f1f2f6); text-decoration: none; font-weight: 600; font-size: 13px; padding: 7px 12px; border-radius: 8px; transition: 0.2s; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+    .osa-nav .nav-links a:hover { background: rgba(255,255,255,0.05); color: var(--accent, #6c5ce7); }
+    .osa-nav .nav-links a.active { background: rgba(108,92,231,0.15); color: var(--accent, #6c5ce7); }
+    .osa-nav .notif-bell { position: relative; }
+    .osa-nav .notif-bell .badge { position: absolute; top: -4px; right: -4px; background: #ff4757; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; min-width: 18px; text-align: center; }
+    .osa-nav .user-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; background: rgba(255,255,255,0.04); border: 1px solid var(--border, #2f3542); font-size: 12px; text-decoration: none; color: var(--text-main, #f1f2f6); }
+    .osa-nav .user-chip .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--accent, #6c5ce7); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; }
+    .osa-nav .user-chip .coins { color: #fdcb6e; font-weight: 700; }
+    .osa-nav .logout-btn { background: transparent; color: var(--text-muted, #a4b0be); border: 1px solid var(--border, #2f3542); padding: 7px 12px; border-radius: 8px; font-weight: 600; font-size: 12px; cursor: pointer; font-family: inherit; transition: 0.2s; }
+    .osa-nav .logout-btn:hover { color: #ff4757; border-color: #ff4757; }
+    .osa-nav .nav-group { position: relative; }
+    .osa-nav .nav-group > span { color: var(--text-muted, #a4b0be); font-weight: 600; font-size: 12px; padding: 7px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+    .osa-nav .nav-dropdown { position: absolute; top: 100%; left: 0; min-width: 200px; background: var(--surface, #141722); border: 1px solid var(--border, #2f3542); border-radius: 10px; padding: 6px; margin-top: 6px; display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.5); z-index: 100; }
+    .osa-nav .nav-group:hover .nav-dropdown { display: block; }
+    .osa-nav .nav-dropdown a { display: block; width: 100%; padding: 8px 12px; border-radius: 6px; color: var(--text-main, #f1f2f6); font-size: 13px; font-weight: 600; text-decoration: none; }
+    .osa-nav .nav-dropdown a:hover { background: rgba(108,92,231,0.15); color: var(--accent, #6c5ce7); }
+</style>
+<header class="osa-nav">
+    <div class="osa-container">
+        <a href="{% url 'map_page' %}" class="logo">OSA</a>
+        <div class="nav-links">
+            {% if user.is_authenticated %}
+                <a href="{% url 'map_page' %}">🗺 Карта</a>
+                <a href="{% url 'browser_start' %}">🌐 Браузер</a>
+                <a href="{% url 'servers_list' %}">🖥 Серверы</a>
+                <a href="{% url 'market' %}">🛒 Рынок</a>
+                <a href="{% url 'auctions_list' %}">🎯 Аукционы</a>
+                <div class="nav-group">
+                    <span>📋 Ещё ▾</span>
+                    <div class="nav-dropdown">
+                        <a href="{% url 'site_orders_list' %}">📋 Заказы на разработку</a>
+                        <a href="{% url 'rentals_list' %}">🏠 Аренда сайтов</a>
+                        <a href="{% url 'site_templates_list' %}">📐 Шаблоны</a>
+                        <a href="{% url 'works' %}">📁 Работы</a>
+                        <a href="{% url 'site_manage' %}">🛠 Управление сайтом</a>
+                        <a href="{% url 'role_perks' %}">⭐ Перки роли</a>
+                        <a href="{% url 'achievements_list' %}">🏆 Достижения</a>
+                        <a href="{% url 'world_feed' %}">🌍 Мир</a>
+                        <a href="{% url 'hack_logs' %}">🕶️ Логи взломов</a>
+                    </div>
+                </div>
+                <a href="{% url 'alliances_list' %}">⚔️ Альянсы</a>
+                <a href="{% url 'tools_home' %}">🖥 Программы</a>
+                <a href="{% url 'notifications_list' %}" class="notif-bell">🔔{% if user.game_profile.unread_count %}<span class="badge">{{ user.game_profile.unread_count }}</span>{% endif %}</a>
+                <a href="{% url 'profile_view' %}" class="user-chip">
+                    <span class="avatar">{{ user.username|first|upper }}</span>
+                    <span>{{ user.username }}</span>
+                    <span class="coins">💰 {{ user.game_profile.coins }}</span>
+                </a>
+                <form method="post" action="{% url 'logout' %}" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="logout-btn">Выйти</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+</header>

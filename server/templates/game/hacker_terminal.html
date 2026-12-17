@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Терминал · Хакер</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+    :root { --bg:#05060a; --panel:#0a0b10; --text:#e6f0ff; --border:#1f2437; --accent:#ff3b6b; --surface:#141722; --surface-hover:#1c2133; --accent-hover:#8174f0; --text-main:#f1f2f6; --text-muted:#a4b0be; --danger:#ff4757; --success:#2ed573; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family:'Courier New',monospace; background:var(--bg); color:#4eff9e; height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+    #terminal { flex:1; padding:20px; overflow-y:auto; white-space:pre-wrap; font-size:15px; line-height:1.6; }
+    .line { margin-bottom:4px; }
+    .prompt { color:#ff3b6b; }
+    .warn { color:#f7b731; }
+    .ok { color:#4eff9e; }
+    .input-line { display:flex; padding:12px 20px; background:var(--panel); border-top:1px solid var(--border); }
+    .input-line span { color:#ff3b6b; margin-right:10px; }
+    .input-line input { flex:1; background:transparent; border:none; outline:none; color:#4eff9e; font-family:inherit; font-size:15px; }
+</style>
+</head>
+<body>
+
+{% include 'game/_nav.html' %}
+
+<div id="terminal"></div>
+<div class="input-line">
+    <span>hacker@site:~$</span>
+    <input id="cmd" autofocus placeholder="Введите help для списка команд..." autocomplete="off">
+</div>
+
+<script>
+const term = document.getElementById('terminal');
+const input = document.getElementById('cmd');
+const MY_SITE_ID = {{ profile.site.id|default:0 }};
+
+function print(text, cls = '') {
+    const div = document.createElement('div');
+    div.className = 'line ' + cls;
+    div.textContent = text;
+    term.appendChild(div);
+    term.scrollTop = term.scrollHeight;
+}
+
+print('Добро пожаловать, {{ profile.display_name }}.');
+print('Репутация: {{ profile.reputation }}. Монет: {{ profile.coins }}.');
+print('Введите "help" для списка команд.');
+print('');
+
+async function runCmd(cmd) {
+    if (!cmd.trim()) return;
+    print('hacker@site:~$ ' + cmd, 'prompt');
+    if (cmd === 'clear') { term.innerHTML = ''; return; }
+
+    const parts = cmd.trim().split(/\s+/);
+    if (parts[0] === 'hack' && parts[1]) {
+        if (parseInt(parts[1]) === MY_SITE_ID) {
+            print('Нельзя взломать свой сайт.', 'warn');
+            print('');
+            return;
+        }
+    }
+
+    const r = await fetch('/api/tools/hacker/cmd/', {
+        method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')},
+        body: JSON.stringify({ command: cmd })
+    });
+    const j = await r.json();
+    if (j.output) {
+        const cls = /ПРОВАЛ|Нельзя|не найден|уже взят|уже взломан/i.test(j.output) ? 'warn' : '';
+        print(j.output, cls);
+    }
+    else if (j.error) print('Ошибка: ' + j.error, 'warn');
+    print('');
+}
+
+input.addEventListener('keydown', async (e) => {
+    if (e.key === 'Enter') {
+        const cmd = input.value;
+        input.value = '';
+        await runCmd(cmd);
+    }
+});
+
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+</body>
+</html>

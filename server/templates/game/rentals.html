@@ -1,0 +1,188 @@
+{% extends "game/base.html" %}
+{% block title %}Аренда сайтов{% endblock %}
+{% block extra_css %}
+<style>
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .stat-card .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
+    .stat-card .val { font-size: 22px; font-weight: 800; }
+    .stat-card .val.money { color: #fdcb6e; }
+    .stat-card .val.green { color: #2ed573; }
+    .stat-card .val.blue { color: #74b9ff; }
+    .stat-card .icon { font-size: 20px; opacity: 0.5; margin-bottom: 4px; }
+
+    .rent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+    .rent-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; transition: 0.2s; }
+    .rent-card:hover { border-color: var(--accent); }
+    .rent-card h3 { font-weight: 800; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+    .rent-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+    .rent-price { font-size: 22px; font-weight: 800; color: #fdcb6e; margin-bottom: 12px; }
+    .rent-price small { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+    .section { margin-bottom: 32px; }
+    .section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 12px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .section h2 .count { background: rgba(255,255,255,0.08); padding: 2px 10px; border-radius: 999px; font-size: 11px; color: var(--text-main); }
+    .form-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .form-row select, .form-row input { flex: 1; min-width: 120px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text-main); font-size: 14px; font-family: inherit; }
+    .rental-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 8px; gap: 12px; flex-wrap: wrap; }
+    .rental-row .info { font-size: 13px; flex: 1; min-width: 200px; }
+    .rental-row .info b { font-weight: 700; }
+    .empty { padding: 40px 20px; text-align: center; color: var(--text-muted); font-size: 13px; }
+    .empty .icon { font-size: 48px; opacity: 0.3; margin-bottom: 12px; }
+
+    .sort-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .sort-bar button { padding: 6px 12px; border-radius: 8px; background: transparent; border: 1px solid var(--border); color: var(--text-muted); font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .sort-bar button:hover { color: var(--text-main); }
+    .sort-bar button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>🏠 Аренда сайтов</h1>
+        <div class="subtitle">Сдайте сайт в аренду или возьмите чужой во временное пользование.</div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="icon">💰</div>
+            <div class="lbl">Заработано</div>
+            <div class="val money">{{ stats.total_earned }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">💸</div>
+            <div class="lbl">Потрачено</div>
+            <div class="val">{{ stats.total_spent }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">📤</div>
+            <div class="lbl">Сдаю (активно)</div>
+            <div class="val green">{{ stats.active_out }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">📥</div>
+            <div class="lbl">Арендую (активно)</div>
+            <div class="val blue">{{ stats.active_in }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">📊</div>
+            <div class="lbl">Всего сдач</div>
+            <div class="val">{{ stats.total_out }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">🏠</div>
+            <div class="lbl">Всего аренд</div>
+            <div class="val">{{ stats.total_in }}</div>
+        </div>
+    </div>
+
+    {% if my_sites %}
+    <div class="section">
+        <h2>📤 Сдать свой сайт</h2>
+        <div class="form-row">
+            <select id="rent-site">
+                {% for s in my_sites %}
+                <option value="{{ s.id }}">{{ s.title }} (трафик: {{ s.traffic }})</option>
+                {% endfor %}
+            </select>
+            <input id="rent-price" type="number" min="1" value="50" placeholder="Цена/день">
+            <input id="rent-days" type="number" min="1" max="30" value="3" placeholder="Дней">
+            <button class="btn-primary-lg" onclick="createRental()">🏠 Сдать</button>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="section">
+        <h2>🔍 Доступные для аренды <span class="count">{{ market|length }}</span></h2>
+
+        <div class="sort-bar">
+            <button class="{% if sort == 'new' %}active{% endif %}" onclick="setSort('new')">🆕 Новые</button>
+            <button class="{% if sort == 'price_asc' %}active{% endif %}" onclick="setSort('price_asc')">💰 Дешевле</button>
+            <button class="{% if sort == 'price_desc' %}active{% endif %}" onclick="setSort('price_desc')">💎 Дороже</button>
+            <button class="{% if sort == 'popular' %}active{% endif %}" onclick="setSort('popular')">🔥 Популярные</button>
+        </div>
+
+        {% if market %}
+        <div class="rent-grid">
+            {% for r in market %}
+            <div class="rent-card">
+                <h3>{{ r.site.title }}</h3>
+                <div class="rent-meta">Арендодатель: {{ r.landlord.display_name }}</div>
+                <div class="rent-meta">Трафик: {{ r.site.traffic }} · защита: {{ r.site.effective_defense }}</div>
+                <div class="rent-price">{{ r.price_per_day }} 💰<small>/день</small></div>
+                <div class="rent-meta">до {{ r.ends_at|date:"d.m.Y" }}</div>
+                <button class="btn-primary-lg" style="width: 100%; justify-content: center;" onclick="acceptRental({{ r.id }})">🏠 Арендовать</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">
+            <div class="icon">🏠</div>
+            <div>Никто не сдаёт сайты в аренду. Будьте первым!</div>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if my_rentals_out %}
+    <div class="section">
+        <h2>📥 Мои сданные сайты <span class="count">{{ my_rentals_out|length }}</span></h2>
+        {% for r in my_rentals_out %}
+        <div class="rental-row">
+            <div class="info">
+                <b>{{ r.site.title }}</b> · {{ r.price_per_day }} 💰/день · до {{ r.ends_at|date:"d.m.Y" }}
+                {% if r.tenant %}· арендатор: {{ r.tenant.display_name }}{% else %}· (свободен){% endif %}
+                · выручка: {{ r.total_paid }} 💰
+                {% if not r.is_active %}· <span style="color: var(--text-muted);">завершена</span>{% endif %}
+            </div>
+            {% if r.is_active %}
+            <button class="btn-ghost-lg" style="padding: 6px 12px; font-size: 12px; color: #ff4757; border-color: #ff4757;" onclick="cancelRental({{ r.id }})">Отменить</button>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if my_rentals_in %}
+    <div class="section">
+        <h2>🏠 Я арендую <span class="count">{{ my_rentals_in|length }}</span></h2>
+        {% for r in my_rentals_in %}
+        <div class="rental-row">
+            <div class="info">
+                <b>{{ r.site.title }}</b> · арендодатель: {{ r.landlord.display_name }} · {{ r.price_per_day }} 💰/день · до {{ r.ends_at|date:"d.m.Y" }}
+                {% if not r.is_active %}· <span style="color: var(--text-muted);">завершена</span>{% endif %}
+            </div>
+            <a href="{% url 'player_site_page_id' r.site.player.id r.site.id %}" class="btn-ghost-lg" style="padding: 6px 12px; font-size: 12px; text-decoration: none;">👁 Открыть</a>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function createRental() {
+    const fd = new FormData();
+    fd.append('site_id', document.getElementById('rent-site').value);
+    fd.append('price_per_day', document.getElementById('rent-price').value);
+    fd.append('days', document.getElementById('rent-days').value);
+    fetch('/rentals/create/', {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}, body: fd})
+        .then(r => r.json()).then(j => { if (j.ok) location.reload(); else toast(j.error || 'Ошибка'); });
+}
+function acceptRental(id) {
+    if (!confirm('Арендовать сайт?')) return;
+    fetch(`/rentals/${id}/accept/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}})
+        .then(r => r.json()).then(j => { if (j.ok) location.reload(); else toast(j.error || 'Ошибка'); });
+}
+function cancelRental(id) {
+    if (!confirm('Отменить аренду?')) return;
+    fetch(`/rentals/${id}/cancel/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}})
+        .then(r => r.json()).then(j => { if (j.ok) location.reload(); else toast(j.error || 'Ошибка'); });
+}
+function setSort(sort) {
+    location.search = '?sort=' + sort;
+}
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

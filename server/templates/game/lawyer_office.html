@@ -1,0 +1,130 @@
+{% extends 'game/base.html' %}
+{% block title %}Юридический офис{% endblock %}
+{% block extra_css %}
+<style>
+    .scan-result { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .scan-result .pair { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .scan-result .design-mini { display: flex; flex-direction: column; }
+    .scan-result .design-mini .title { font-weight: 700; font-size: 13px; }
+    .scan-result .design-mini .author { color: var(--text-muted); font-size: 11px; }
+    .scan-result .arrow { color: var(--accent); font-size: 18px; }
+    .case-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .case-card a { color: var(--accent); text-decoration: none; font-weight: 700; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>⚖️ Юридический офис</h1>
+        <div class="subtitle">Поиск украденных дизайнов и ведение дел</div>
+    </div>
+
+    <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <div>
+            <div style="font-weight: 700; margin-bottom: 4px;">🔍 Сканировать дизайны</div>
+            <div style="color: var(--text-muted); font-size: 13px;">Найти потенциальные копии среди всех дизайнов в игре</div>
+        </div>
+        <button class="btn-primary-lg" onclick="scanDesigns()">🔍 Сканировать</button>
+    </div>
+
+    <div id="scan-results" style="margin-bottom: 32px;"></div>
+
+    <div style="margin-top: 32px;">
+        <h2 style="font-size: 20px; font-weight: 800; margin-bottom: 16px;">📁 Мои дела ({{ cases.count }})</h2>
+        {% if cases %}
+        {% for c in cases %}
+        <div class="case-card">
+            <div>
+                <div style="font-weight: 700; font-size: 15px; margin-bottom: 4px;">Дело #{{ c.id }} · {{ c.original_design.title }}</div>
+                <div style="color: var(--text-muted); font-size: 12px;">
+                    Оригинал: {{ c.original_design.author.display_name }} · Копия: {{ c.stolen_design.author.display_name }} · Гонорар: {{ c.fee }} 💰
+                </div>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <span style="padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 800;
+                    {% if c.status == 'open' %}background:rgba(108,92,231,0.15);color:#a29bfe;
+                    {% elif c.status == 'evidence' %}background:rgba(253,203,110,0.15);color:#fdcb6e;
+                    {% elif c.status == 'filed' %}background:rgba(116,185,255,0.15);color:#74b9ff;
+                    {% elif c.status == 'won' %}background:rgba(46,213,115,0.15);color:#2ed573;
+                    {% elif c.status == 'lost' %}background:rgba(255,71,87,0.15);color:#ff4757;
+                    {% endif %}">{{ c.get_status_display }}</span>
+                <a href="{% url 'lawyer_case_detail' c.id %}">Открыть →</a>
+            </div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
+            <div style="font-size: 48px; opacity: 0.3; margin-bottom: 12px;">📁</div>
+            <div>Дел пока нет. Сканируйте дизайны, чтобы найти копии.</div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+async function scanDesigns() {
+    const box = document.getElementById('scan-results');
+    box.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted);">Сканирую...</div>';
+
+    try {
+        const r = await fetch('/api/tools/lawyer/scan/');
+        const j = await r.json();
+        if (!j.ok) {
+            box.innerHTML = '<div style="color:#ff4757;padding:12px;">Ошибка: ' + (j.error || '?') + '</div>';
+            return;
+        }
+        if (!j.cases.length) {
+            box.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted);">Подозрительных копий не найдено</div>';
+            return;
+        }
+        box.innerHTML = '<h2 style="font-size:18px;font-weight:800;margin-bottom:12px;">🔍 Найдено: ' + j.cases.length + '</h2>';
+        j.cases.forEach(c => {
+            const row = document.createElement('div');
+            row.className = 'scan-result';
+            row.innerHTML = `
+                <div class="pair">
+                    <div class="design-mini">
+                        <div class="title">${c.original.title}</div>
+                        <div class="author">${c.original.author}</div>
+                    </div>
+                    <div class="arrow">→</div>
+                    <div class="design-mini">
+                        <div class="title">${c.stolen.title}</div>
+                        <div class="author">${c.stolen.author}</div>
+                    </div>
+                </div>
+                <div>
+                    ${c.already
+                        ? '<span style="color:var(--text-muted);font-size:12px;">Дело уже открыто</span>'
+                        : `<button class="btn-primary-lg" onclick="fileCase(${c.original.id}, ${c.stolen.id})">📄 Подать дело</button>`
+                    }
+                </div>
+            `;
+            box.appendChild(row);
+        });
+    } catch (e) {
+        box.innerHTML = '<div style="color:#ff4757;padding:12px;">Ошибка сети: ' + e.message + '</div>';
+    }
+}
+
+async function fileCase(origId, stolId) {
+    const r = await fetch('/api/tools/lawyer/file-case/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+        body: JSON.stringify({ original_id: origId, stolen_id: stolId }),
+    });
+    const j = await r.json();
+    if (j.ok) {
+        location.reload();
+    } else {
+        alert('Ошибка: ' + (j.error || '?'));
+    }
+}
+
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

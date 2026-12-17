@@ -1,0 +1,228 @@
+{% extends "game/base.html" %}
+{% block title %}Заказы на разработку{% endblock %}
+{% block extra_css %}
+<style>
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .stat-card .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
+    .stat-card .val { font-size: 22px; font-weight: 800; color: var(--text-main); }
+    .stat-card .val.money { color: #fdcb6e; }
+    .stat-card .val.green { color: #2ed573; }
+    .stat-card .val.blue { color: #74b9ff; }
+    .stat-card .icon { font-size: 20px; opacity: 0.5; margin-bottom: 4px; }
+
+    .orders-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 20px; }
+    @media (max-width: 900px) { .orders-grid { grid-template-columns: 1fr; } }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
+    .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 14px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .panel h2 .count { background: rgba(255,255,255,0.08); padding: 2px 10px; border-radius: 999px; font-size: 11px; color: var(--text-main); }
+
+    .order-item { padding: 14px 16px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; transition: 0.2s; }
+    .order-item:hover { border-color: var(--accent); }
+    .order-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 6px; }
+    .order-title { font-weight: 700; font-size: 15px; }
+    .order-budget { color: #fdcb6e; font-weight: 800; font-size: 16px; white-space: nowrap; }
+    .order-meta { color: var(--text-muted); font-size: 12px; margin-bottom: 10px; }
+    .order-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .order-status { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+    .order-status.open { background: rgba(108,92,231,0.15); color: #a29bfe; }
+    .order-status.taken { background: rgba(253,203,110,0.15); color: #fdcb6e; }
+    .order-status.submitted { background: rgba(116,185,255,0.15); color: #74b9ff; }
+    .order-status.done { background: rgba(46,213,115,0.15); color: #2ed573; }
+    .order-status.cancelled { background: rgba(164,176,190,0.15); color: #a4b0be; }
+    .order-empty { padding: 30px; text-align: center; color: var(--text-muted); font-size: 13px; }
+
+    .new-form { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 24px; }
+    .new-form h3 { font-size: 15px; margin-bottom: 12px; }
+    .new-form input, .new-form textarea { width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text-main); font-size: 14px; margin-bottom: 10px; font-family: inherit; }
+    .new-form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .filter-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+    .filter-bar input { flex: 1; min-width: 200px; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text-main); font-size: 13px; font-family: inherit; }
+    .filter-bar button { padding: 8px 14px; border-radius: 8px; background: transparent; border: 1px solid var(--border); color: var(--text-muted); font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .filter-bar button:hover { color: var(--text-main); }
+    .filter-bar button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>📋 Заказы на разработку</h1>
+        <div class="subtitle">Заказчик платит, программист делает сайт. Бюджет уходит в эскроу.</div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="icon">✅</div>
+            <div class="lbl">Выполнено</div>
+            <div class="val green">{{ stats.completed }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">💰</div>
+            <div class="lbl">Заработано</div>
+            <div class="val money">{{ stats.earned }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">💻</div>
+            <div class="lbl">В работе (я)</div>
+            <div class="val blue">{{ stats.active_as_programmer }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">📋</div>
+            <div class="lbl">Создано (я)</div>
+            <div class="val">{{ stats.created }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">💸</div>
+            <div class="lbl">Потрачено</div>
+            <div class="val">{{ stats.spent }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">⏳</div>
+            <div class="lbl">Активных (я)</div>
+            <div class="val blue">{{ stats.active_as_customer }}</div>
+        </div>
+    </div>
+
+    <div class="new-form">
+        <h3>➕ Новый заказ</h3>
+        <input id="o-title" placeholder="Название (например: Сайт для кофейни)" maxlength="160">
+        <textarea id="o-desc" placeholder="Что нужно сделать" rows="2"></textarea>
+        <div class="row">
+            <input id="o-budget" type="number" min="50" value="500" placeholder="Бюджет (мин. 50)">
+            <input id="o-deadline" type="number" min="1" max="30" value="7" placeholder="Срок (дней)">
+        </div>
+        <button class="btn-primary-lg" onclick="createOrder()">📤 Создать заказ</button>
+    </div>
+
+    <div class="orders-grid">
+        <div class="panel">
+            <h2>Открытые заказы <span class="count">{{ open_orders|length }}</span></h2>
+
+            <div class="filter-bar">
+                <input id="search-input" placeholder="🔍 Поиск по названию..." value="{{ search }}" onkeydown="if(event.key==='Enter') applyFilters()">
+                <button onclick="applyFilters()">Найти</button>
+                <button class="{% if status_filter == 'all' %}active{% endif %}" onclick="setFilter('all')">Все</button>
+                <button class="{% if status_filter == 'mine' %}active{% endif %}" onclick="setFilter('mine')">Только мои</button>
+            </div>
+
+            {% for o in open_orders %}
+            <div class="order-item">
+                <div class="order-head">
+                    <div class="order-title">{{ o.title }}</div>
+                    <div class="order-budget">{{ o.budget }} 💰</div>
+                </div>
+                <div class="order-meta">
+                    Заказчик: {{ o.customer.display_name }} · до {{ o.deadline|date:"d.m.Y" }}
+                </div>
+                {% if o.description %}<div style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px;">{{ o.description }}</div>{% endif %}
+                {% if profile.role == 'programmer' and o.customer_id != profile.id %}
+                <div class="order-actions">
+                    <button class="btn-primary-lg" style="padding: 8px 14px; font-size: 12px;" onclick="takeOrder({{ o.id }})">Взять в работу</button>
+                </div>
+                {% elif profile.role != 'programmer' %}
+                <div style="font-size: 11px; color: var(--text-muted);">Только программист может взять заказ</div>
+                {% endif %}
+            </div>
+            {% empty %}
+            <div class="order-empty">{% if search %}Ничего не найдено{% else %}Открытых заказов нет{% endif %}</div>
+            {% endfor %}
+        </div>
+
+        <div class="panel">
+            <h2>Мои заказы <span class="count">{{ my_orders|length }}</span></h2>
+            {% for o in my_orders %}
+            <div class="order-item">
+                <div class="order-head">
+                    <div class="order-title">{{ o.title }}</div>
+                    <div class="order-budget">{{ o.budget }} 💰</div>
+                </div>
+                <div class="order-meta">
+                    {% if o.customer_id == profile.id %}📋 Я заказчик{% else %}💻 Я исполнитель{% endif %}
+                    · <span class="order-status {{ o.status }}">{{ o.get_status_display }}</span>
+                </div>
+                <div class="order-actions">
+                    {% if o.programmer_id == profile.id and o.status == 'taken' %}
+                    <textarea id="result-{{ o.id }}" placeholder="Вставьте HTML результат" rows="3" style="width: 100%; padding: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text-main); font-family: monospace; font-size: 12px; margin-bottom: 6px;"></textarea>
+                    <button class="btn-primary-lg" style="padding: 8px 14px; font-size: 12px;" onclick="submitOrder({{ o.id }})">📤 Сдать работу</button>
+                    {% endif %}
+                    {% if o.customer_id == profile.id and o.status == 'submitted' %}
+                    <div style="width: 100%; padding: 10px; background: #1a1d27; border-radius: 6px; font-family: monospace; font-size: 11px; max-height: 150px; overflow-y: auto; color: var(--text-muted); margin-bottom: 6px;">{{ o.result_html }}</div>
+                    <button class="btn-primary-lg" style="padding: 8px 14px; font-size: 12px; background: #2ed573; color: #062b16;" onclick="acceptOrder({{ o.id }})">✅ Принять</button>
+                    {% endif %}
+                    {% if o.customer_id == profile.id and o.status == 'open' %}
+                    <button class="btn-ghost-lg" style="padding: 8px 14px; font-size: 12px; color: #ff4757; border-color: #ff4757;" onclick="cancelOrder({{ o.id }})">Отменить</button>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="order-empty">У вас пока нет заказов</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+function createOrder() {
+    const fd = new FormData();
+    fd.append('title', document.getElementById('o-title').value);
+    fd.append('description', document.getElementById('o-desc').value);
+    fd.append('budget', document.getElementById('o-budget').value);
+    fd.append('deadline_days', document.getElementById('o-deadline').value);
+    fetch('/orders/create/', {
+        method: 'POST',
+        headers: {'X-CSRFToken': getCookie('csrftoken')},
+        body: fd,
+    }).then(() => location.reload());
+}
+function takeOrder(id) {
+    fetch(`/orders/${id}/take/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}})
+        .then(r => r.json()).then(j => {
+            if (j.ok) location.reload();
+            else toast(j.error || 'Ошибка');
+        });
+}
+function submitOrder(id) {
+    const html = document.getElementById('result-' + id).value;
+    const fd = new FormData();
+    fd.append('result_html', html);
+    fetch(`/orders/${id}/submit/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}, body: fd})
+        .then(r => r.json()).then(j => {
+            if (j.ok) location.reload();
+            else toast(j.error || 'Ошибка');
+        });
+}
+function acceptOrder(id) {
+    fetch(`/orders/${id}/accept/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}})
+        .then(r => r.json()).then(j => {
+            if (j.ok) { toast('Заказ принят!'); setTimeout(() => location.reload(), 600); }
+            else toast(j.error || 'Ошибка');
+        });
+}
+function cancelOrder(id) {
+    if (!confirm('Отменить заказ?')) return;
+    fetch(`/orders/${id}/cancel/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}})
+        .then(r => r.json()).then(j => { if (j.ok) location.reload(); else toast(j.error || 'Ошибка'); });
+}
+function applyFilters() {
+    const params = new URLSearchParams();
+    const search = document.getElementById('search-input').value.trim();
+    if (search) params.set('search', search);
+    const status = new URLSearchParams(location.search).get('status');
+    if (status) params.set('status', status);
+    location.search = params.toString();
+}
+function setFilter(status) {
+    const params = new URLSearchParams();
+    const search = document.getElementById('search-input').value.trim();
+    if (search) params.set('search', search);
+    if (status && status !== 'all') params.set('status', status);
+    location.search = params.toString();
+}
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "game/base.html" %}
+{% block title %}Инвестор{% endblock %}
+{% block extra_css %}
+<style>
+    .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+    .inv-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .inv-name { font-weight: 800; font-size: 16px; margin-bottom: 4px; }
+    .inv-meta { color: var(--text-muted); font-size: 12px; margin-bottom: 10px; }
+    .inv-traffic { font-size: 22px; font-weight: 800; color: #4f8dff; margin-bottom: 10px; }
+    .inv-form { display: flex; gap: 8px; }
+    .inv-form input { flex: 1; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text-main); font-family: inherit; font-size: 13px; }
+    .inv-form button { padding: 8px 14px; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-family: inherit; font-size: 12px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>💼 Инвестор</h1>
+        <div class="subtitle">Вкладывайте монеты в чужие сайты, получайте возврат с процентами через 7 дней.</div>
+    </div>
+
+    <div class="inv-grid">
+        {% for s in sites %}
+        {% if s.player_id != profile.id %}
+        <div class="inv-card">
+            <div class="inv-name">{{ s.title }}</div>
+            <div class="inv-meta">{{ s.player.display_name }} · защита {{ s.effective_defense }}</div>
+            <div class="inv-traffic">👥 {{ s.traffic }}</div>
+            <div class="inv-form">
+                <input id="amt-{{ s.id }}" type="number" min="100" value="100">
+                <button onclick="invest({{ s.id }})">💼 Вложить</button>
+            </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+function invest(siteId) {
+    const amount = parseInt(document.getElementById('amt-' + siteId).value) || 0;
+    const fd = new FormData();
+    fd.append('amount', amount);
+    fetch(`/tools/investor/invest/${siteId}/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}, body: fd})
+        .then(r => r.json()).then(j => {
+            if (j.ok) { toast(`Инвестировано! Буст +${j.boost} трафика, возврат ${j.payout}`); setTimeout(() => location.reload(), 900); }
+            else toast(j.error || 'Ошибка');
+        });
+}
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

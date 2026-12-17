@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Браузер · OSA</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+    :root {
+        --bg: #0a0b10;
+        --surface: #141722;
+        --surface-2: #1a1d27;
+        --accent: #6c5ce7;
+        --accent-hover: #8174f0;
+        --text: #f1f2f6;
+        --text-muted: #a4b0be;
+        --border: #2f3542;
+        --danger: #ff4757;
+        --success: #2ed573;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        font-family: 'Inter', sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .game-header {
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        padding: 10px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+    }
+    .game-logo {
+        font-size: 18px;
+        font-weight: 800;
+        color: var(--accent);
+        text-decoration: none;
+    }
+    .game-nav {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+    .game-nav a {
+        color: var(--text);
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 12px;
+        padding: 6px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        transition: 0.2s;
+    }
+    .game-nav a:hover {
+        background: rgba(255,255,255,0.05);
+        border-color: var(--accent);
+    }
+
+    .browser-frame {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: var(--surface);
+    }
+
+    .browser-tabs-bar {
+        background: var(--surface-2);
+        display: flex;
+        align-items: flex-end;
+        gap: 2px;
+        padding: 8px 8px 0;
+        overflow-x: auto;
+        flex-shrink: 0;
+        min-height: 46px;
+    }
+    .browser-tabs {
+        display: flex;
+        gap: 2px;
+    }
+    .browser-tab {
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        padding: 10px 14px;
+        border-radius: 10px 10px 0 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        max-width: 220px;
+        min-width: 140px;
+        transition: 0.2s;
+        position: relative;
+    }
+    .browser-tab:hover { background: rgba(255,255,255,0.05); }
+    .browser-tab.active {
+        background: var(--surface);
+        color: var(--text);
+    }
+    .tab-favicon {
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        background: linear-gradient(135deg, var(--accent), #4f8dff);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        font-weight: 800;
+        flex-shrink: 0;
+    }
+    .tab-title {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12px;
+    }
+    .tab-close {
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        cursor: pointer;
+        font-size: 16px;
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        opacity: 0;
+        transition: 0.2s;
+        font-family: inherit;
+    }
+    .browser-tab:hover .tab-close,
+    .browser-tab.active .tab-close { opacity: 1; }
+    .tab-close:hover {
+        background: rgba(255,71,87,0.2);
+        color: var(--danger);
+    }
+    .browser-tab-add {
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        cursor: pointer;
+        padding: 10px 14px;
+        font-size: 18px;
+        font-weight: 300;
+        border-radius: 8px 8px 0 0;
+        transition: 0.2s;
+        flex-shrink: 0;
+        font-family: inherit;
+    }
+    .browser-tab-add:hover {
+        background: rgba(255,255,255,0.05);
+        color: var(--text);
+    }
+
+    .browser-url-bar {
+        background: var(--surface);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        flex-shrink: 0;
+    }
+    .nav-btn {
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: 0.2s;
+        font-family: inherit;
+        flex-shrink: 0;
+    }
+    .nav-btn:hover:not(:disabled) {
+        background: rgba(255,255,255,0.08);
+        color: var(--text);
+    }
+    .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .nav-btn.spinning { animation: spin 0.8s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .browser-url-wrapper {
+        flex: 1;
+        position: relative;
+        display: flex;
+        align-items: center;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 0 14px;
+        transition: 0.2s;
+        min-width: 0;
+    }
+    .browser-url-wrapper:focus-within {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.15);
+    }
+    .browser-url-wrapper .lock {
+        color: var(--success);
+        font-size: 12px;
+        margin-right: 8px;
+    }
+    #url-input {
+        flex: 1;
+        background: transparent;
+        border: none;
+        outline: none;
+        color: var(--text);
+        font-size: 14px;
+        font-family: inherit;
+        padding: 10px 0;
+        min-width: 0;
+    }
+    #url-input::placeholder { color: var(--text-muted); }
+
+    .suggestions {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        right: 0;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        z-index: 1000;
+        max-height: 400px;
+        overflow-y: auto;
+        display: none;
+    }
+    .suggestions.show { display: block; }
+    .suggestion-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        cursor: pointer;
+        transition: 0.15s;
+        border-bottom: 1px solid var(--border);
+    }
+    .suggestion-item:last-child { border-bottom: none; }
+    .suggestion-item:hover { background: rgba(108,92,231,0.15); }
+    .suggestion-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: rgba(108,92,231,0.15);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        flex-shrink: 0;
+    }
+    .suggestion-body { flex: 1; min-width: 0; }
+    .suggestion-title { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+    .suggestion-subtitle { font-size: 11px; color: var(--text-muted); }
+    .suggestion-empty {
+        padding: 20px;
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 13px;
+    }
+
+    .browser-content {
+        flex: 1;
+        overflow: hidden;
+        position: relative;
+        background: #fff;
+    }
+    .browser-iframe {
+        width: 100%;
+        height: 100%;
+        border: none;
+        display: block;
+    }
+
+    #toast {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%) translateY(30px);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 12px 22px;
+        border-radius: 10px;
+        font-size: 13px;
+        z-index: 10001;
+        opacity: 0;
+        transition: 0.3s;
+        pointer-events: none;
+    }
+    #toast.active {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+</style>
+</head>
+<body>
+
+<header class="game-header">
+    <a href="/map/" class="game-logo">OSA</a>
+    <nav class="game-nav">
+        <a href="/map/">🗺 Карта</a>
+        <a href="/servers/">🖥 Мои сайты</a>
+        <a href="/market/">🛒 Рынок</a>
+        <a href="/works/">📁 Работы</a>
+        <a href="/profile/">👤 Профиль</a>
+    </nav>
+</header>
+
+<div class="browser-frame">
+    <div class="browser-tabs-bar">
+        <div class="browser-tabs" id="browser-tabs"></div>
+        <button class="browser-tab-add" onclick="addNewTab()" title="Новая вкладка">+</button>
+    </div>
+
+    <div class="browser-url-bar">
+        <button class="nav-btn" id="back-btn" onclick="browserBack()" title="Назад">◀</button>
+        <button class="nav-btn" id="forward-btn" onclick="browserForward()" title="Вперёд">▶</button>
+        <button class="nav-btn" id="reload-btn" onclick="browserReload()" title="Обновить">↻</button>
+        <button class="nav-btn" onclick="browserHome()" title="Домой">⌂</button>
+
+        <div class="browser-url-wrapper">
+            <span class="lock">🔒</span>
+            <input id="url-input"
+                   placeholder="Введите адрес или поисковый запрос..."
+                   oninput="onUrlInput(this.value)"
+                   onkeydown="onUrlKeydown(event)"
+                   onfocus="onUrlFocus()"
+                   onblur="onUrlBlur()"
+                   autocomplete="off">
+            <div class="suggestions" id="suggestions"></div>
+        </div>
+
+        <button class="nav-btn" onclick="addBookmark()" title="Добавить в закладки">⭐</button>
+    </div>
+
+    <div class="browser-content">
+        <iframe class="browser-iframe" id="browser-iframe"></iframe>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const INITIAL_URL = '/site/{{ player.id }}/{{ site.id }}/';
+const STORAGE_TABS = 'osa_browser_tabs_v2';
+const STORAGE_ACTIVE = 'osa_browser_active_v2';
+const STORAGE_BOOKMARKS = 'osa_bookmarks';
+
+let tabs = [];
+let activeTabId = null;
+let searchTimeout = null;
+
+function loadTabs() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_TABS) || '[]'); }
+    catch (e) { return []; }
+}
+function saveTabs() {
+    localStorage.setItem(STORAGE_TABS, JSON.stringify(tabs));
+    if (activeTabId) localStorage.setItem(STORAGE_ACTIVE, activeTabId);
+}
+function loadActiveTabId() {
+    return localStorage.getItem(STORAGE_ACTIVE);
+}
+
+function createTab(url) {
+    return {
+        id: 'tab-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9),
+        url: url || '/browser/',
+        title: 'Новая вкладка',
+        favicon: '📄',
+    };
+}
+
+function initTabs() {
+    tabs = loadTabs();
+    activeTabId = loadActiveTabId();
+    tabs = tabs.filter(t => t && t.url);
+
+    if (!tabs.length) {
+        tabs = [createTab(INITIAL_URL)];
+        activeTabId = tabs[0].id;
+        saveTabs();
+    }
+    if (!tabs.find(t => t.id === activeTabId)) {
+        activeTabId = tabs[0].id;
+    }
+    renderTabs();
+    renderActiveTab();
+}
+
+function renderTabs() {
+    const container = document.getElementById('browser-tabs');
+    container.innerHTML = '';
+    tabs.forEach(tab => {
+        const div = document.createElement('div');
+        div.className = 'browser-tab' + (tab.id === activeTabId ? ' active' : '');
+        div.onclick = () => activateTab(tab.id);
+        div.innerHTML = `
+            <span class="tab-favicon">${escapeHtml(tab.favicon || '📄')}</span>
+            <span class="tab-title">${escapeHtml(tab.title || 'Новая вкладка')}</span>
+            <button class="tab-close" onclick="event.stopPropagation(); closeTab('${tab.id}')" title="Закрыть">×</button>
+        `;
+        container.appendChild(div);
+    });
+}
+
+function activateTab(id) {
+    activeTabId = id;
+    saveTabs();
+    renderTabs();
+    renderActiveTab();
+}
+
+function closeTab(id) {
+    if (tabs.length === 1) {
+        tabs[0].url = '/browser/';
+        tabs[0].title = 'Новая вкладка';
+        tabs[0].favicon = '📄';
+        saveTabs();
+        renderTabs();
+        renderActiveTab();
+        return;
+    }
+    tabs = tabs.filter(t => t.id !== id);
+    if (activeTabId === id) activeTabId = tabs[0].id;
+    saveTabs();
+    renderTabs();
+    renderActiveTab();
+}
+
+function addNewTab() {
+    const tab = createTab('/browser/');
+    tabs.push(tab);
+    activeTabId = tab.id;
+    saveTabs();
+    renderTabs();
+    renderActiveTab();
+}
+
+function renderActiveTab() {
+    const tab = tabs.find(t => t.id === activeTabId);
+    if (!tab) return;
+    document.getElementById('url-input').value = tab.url;
+    const iframe = document.getElementById('browser-iframe');
+    const src = getIframeSrc(tab.url);
+    if (iframe.dataset.currentSrc !== src) {
+        iframe.dataset.currentSrc = src;
+        iframe.src = src;
+    }
+}
+
+function getIframeSrc(url) {
+    // /site/X/Y/ → /site/X/Y/content/
+    const m = url.match(/^\/site\/(\d+)\/(\d+)\/?$/);
+    if (m) return `/site/${m[1]}/${m[2]}/content/`;
+    return url;
+}
+
+function navigate(url) {
+    const tab = tabs.find(t => t.id === activeTabId);
+    if (!tab) return;
+    tab.url = url;
+    tab.title = url.startsWith('/browser/') ? 'Новая вкладка' : url;
+    tab.favicon = '📄';
+    saveTabs();
+    renderTabs();
+    const iframe = document.getElementById('browser-iframe');
+    iframe.dataset.currentSrc = '';
+    renderActiveTab();
+    document.getElementById('url-input').blur();
+}
+
+function browserBack() {
+    const iframe = document.getElementById('browser-iframe');
+    try { iframe.contentWindow.history.back(); } catch (e) {}
+}
+
+function browserForward() {
+    const iframe = document.getElementById('browser-iframe');
+    try { iframe.contentWindow.history.forward(); } catch (e) {}
+}
+
+function browserReload() {
+    const iframe = document.getElementById('browser-iframe');
+    iframe.dataset.currentSrc = '';
+    renderActiveTab();
+    const btn = document.getElementById('reload-btn');
+    btn.classList.add('spinning');
+    setTimeout(() => btn.classList.remove('spinning'), 800);
+}
+
+function browserHome() {
+    navigate('/browser/');
+}
+
+function onUrlInput(value) {
+    clearTimeout(searchTimeout);
+    if (value.length < 2 || value.startsWith('/')) {
+        hideSuggestions();
+        return;
+    }
+    if (/^https?:\/\//.test(value) || /^[\w.-]+\.[a-z]{2,}/.test(value)) {
+        hideSuggestions();
+        return;
+    }
+    searchTimeout = setTimeout(() => {
+        fetch('/api/search/?q=' + encodeURIComponent(value))
+            .then(r => r.json())
+            .then(j => { if (j.ok) showSuggestions(j.results); })
+            .catch(() => {});
+    }, 300);
+}
+
+function showSuggestions(results) {
+    const panel = document.getElementById('suggestions');
+    if (!results || !results.length) {
+        panel.innerHTML = '<div class="suggestion-empty">Ничего не найдено</div>';
+        panel.classList.add('show');
+        return;
+    }
+    panel.innerHTML = results.map(r => `
+        <div class="suggestion-item" onmousedown="event.preventDefault(); navigate('${r.url}'); hideSuggestions();">
+            <span class="suggestion-icon">${r.icon}</span>
+            <div class="suggestion-body">
+                <div class="suggestion-title">${escapeHtml(r.title)}</div>
+                <div class="suggestion-subtitle">${escapeHtml(r.subtitle)}</div>
+            </div>
+        </div>
+    `).join('');
+    panel.classList.add('show');
+}
+
+function hideSuggestions() {
+    document.getElementById('suggestions').classList.remove('show');
+}
+
+function onUrlFocus() {
+    document.getElementById('url-input').select();
+}
+
+function onUrlBlur() {
+    setTimeout(hideSuggestions, 200);
+}
+
+function onUrlKeydown(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const query = document.getElementById('url-input').value.trim();
+    if (!query) return;
+    hideSuggestions();
+    if (query.startsWith('/')) {
+        navigate(query);
+    } else if (/^https?:\/\//.test(query)) {
+        navigate(query);
+    } else if (/^[\w.-]+\.[a-z]{2,}/.test(query)) {
+        navigate('https://' + query);
+    } else {
+        navigate('/browser/?q=' + encodeURIComponent(query));
+    }
+}
+
+function addBookmark() {
+    const tab = tabs.find(t => t.id === activeTabId);
+    if (!tab) return;
+    let bookmarks = [];
+    try { bookmarks = JSON.parse(localStorage.getItem(STORAGE_BOOKMARKS) || '[]'); } catch (e) {}
+    if (bookmarks.some(b => b.url === tab.url)) {
+        showToast('Уже в закладках');
+        return;
+    }
+    bookmarks.push({ url: tab.url, title: tab.title, favicon: tab.favicon });
+    localStorage.setItem(STORAGE_BOOKMARKS, JSON.stringify(bookmarks));
+    showToast('⭐ Добавлено в закладки');
+}
+
+function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('active');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => t.classList.remove('active'), 2500);
+}
+
+function escapeHtml(s) {
+    if (!s) return '';
+    return String(s).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+}
+
+initTabs();
+
+// Периодически обновляем title/favicon активной вкладки
+setInterval(() => {
+    const iframe = document.getElementById('browser-iframe');
+    const tab = tabs.find(t => t.id === activeTabId);
+    if (!iframe || !tab) return;
+    try {
+        const doc = iframe.contentDocument || iframe.contentWindow.document;
+        if (doc && doc.title) {
+            const newTitle = doc.title.replace(/\s*—\s*Браузер.*/i, '').trim();
+            if (newTitle && newTitle !== tab.title && newTitle.length < 60) {
+                tab.title = newTitle;
+                tab.favicon = newTitle.charAt(0).toUpperCase();
+                saveTabs();
+                renderTabs();
+            }
+        }
+    } catch (e) {}
+}, 1000);
+
+// Делаем navigate доступным из iframe (browser_start вызывает parent.navigate)
+window.navigate = navigate;
+</script>
+</body>
+</html>

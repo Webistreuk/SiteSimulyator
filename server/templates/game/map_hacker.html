@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Карта Хакера | Online Site Simulator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #05060a; --panel: #0f1119; --accent: #ff3b6b; --text: #e8ecf7; --border: #232838; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        .header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 0; z-index: 10; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .logo { font-size: 18px; font-weight: 800; color: var(--accent); text-decoration: none; text-shadow: 0 0 14px rgba(255,59,107,0.5); }
+        .nav-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+        .nav-links a { color: var(--text); text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; border: 1px solid transparent; transition: 0.2s; }
+        .nav-links a:hover { background: rgba(255,255,255,0.06); color: var(--accent); }
+        .nav-links a.active { background: rgba(255,59,107,0.15); color: var(--accent); border-color: var(--accent); }
+        .nav-links .coins { color: #fdcb6e; font-weight: 700; font-size: 13px; padding: 0 8px; }
+        #map-wrapper { flex: 1; position: relative; overflow: hidden; cursor: grab; background: radial-gradient(circle at center, #141826 0%, #05060a 70%); }
+        #map-wrapper:active { cursor: grabbing; }
+        canvas { display: block; width: 100%; height: 100%; }
+        .overlay-hint { position: absolute; bottom: 20px; left: 20px; background: rgba(15,17,25,0.85); color: #8b93a7; padding: 10px 16px; border-radius: 8px; font-size: 13px; border: 1px solid var(--border); pointer-events: none; }
+        .toast { position: absolute; top: 20px; left: 50%; transform: translate(-50%, -30px); background: #1a1d27; border: 1px solid var(--border); color: #fff; padding: 12px 22px; border-radius: 10px; font-size: 14px; opacity: 0; transition: 0.3s; pointer-events: none; z-index: 20; }
+        .toast.active { opacity: 1; transform: translate(-50%, 0); }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <div class="container">
+            <a href="/map/" class="logo">OSA — Хакер</a>
+            <nav class="nav-links">
+                <a href="{% url 'map_hacker_page' %}" class="active">🗺 Карта</a>
+                <a href="{% url 'servers_list' %}">🖥 Серверы</a>
+                <a href="{% url 'market' %}">🛒 Рынок</a>
+                <a href="{% url 'works' %}">📁 Работы</a>
+                <a href="{% url 'tools_home' %}">🖥 Программы</a>
+                <a href="{% url 'notifications_list' %}">🔔</a>
+                <span class="coins">💰 {{ current_player.coins }}</span>
+                <form method="post" action="{% url 'logout' %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="logout-btn" style="background:transparent;color:#8b93a7;border:1px solid var(--border);padding:6px 12px;border-radius:6px;font-weight:600;font-size:12px;cursor:pointer;font-family:inherit;">Выйти</button>
+                </form>
+            </nav>
+        </div>
+    </header>
+
+    <div id="map-wrapper">
+        <canvas id="hacker-canvas"></canvas>
+        <div class="overlay-hint">ЛКМ — двигать · Колесо — зум · Клик по зданию — открыть сайт</div>
+        <div class="toast" id="toast"></div>
+    </div>
+
+    <script>
+        const playersData = [
+            {% for district, players in districts.items %}
+                {% for p in players %}
+                    {
+                        id: {{ p.id }},
+                        name: "{{ p.display_name }}",
+                        cell: {{ p.cell_index }},
+                        level: {{ p.building_level|default:1 }},
+                        role: "{{ p.role }}",
+                        isMe: {% if p.id == current_player.id %}true{% else %}false{% endif %}
+                    },
+                {% endfor %}
+            {% endfor %}
+        ];
+    </script>
+
+    <script>
+    window.addEventListener('load', () => {
+        const canvas = document.getElementById('hacker-canvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('map-wrapper');
+        const toastEl = document.getElementById('toast');
+
+        const dpr = window.devicePixelRatio || 1;
+        const rect = wrapper.getBoundingClientRect();
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        canvas.style.width = rect.width + 'px';
+        canvas.style.height = rect.height + 'px';
+
+        const W = rect.width;
+        const H = rect.height;
+
+        let cameraX = W / 2;
+        let cameraY = H / 2;
+        let zoom = 1;
+
+        const TILE_W = 90;
+        const TILE_H = 45;
+        const GRID = 20;
+
+        function makeRandom(seed) {
+            let s = seed % 2147483647;
+            if (s <= 0) s += 2147483646;
+            return function() {
+                s = (s * 16807) % 2147483647;
+                return (s - 1) / 2147483646;
+            };
+        }
+        const rand = makeRandom(777);
+
+        function iso(x, y) {
+            return { x: (x - y) * (TILE_W / 2), y: (x + y) * (TILE_H / 2) };
+        }
+
+        function playerSlot(cellIndex) {
+            const col = cellIndex % 5;
+            const row = Math.floor(cellIndex / 5);
+            return { x: 1 + col * 4, y: 1 + row * 4 };
+        }
+
+        function cellToPos(cell) {
+            return playerSlot(cell % 25);
+        }
+
+        function drawGrid() {
+            for (let x = 0; x < GRID; x++) {
+                for (let y = 0; y < GRID; y++) {
+                    const p = iso(x, y);
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(p.x + TILE_W / 2, p.y + TILE_H / 2);
+                    ctx.lineTo(p.x, p.y + TILE_H);
+                    ctx.lineTo(p.x - TILE_W / 2, p.y + TILE_H / 2);
+                    ctx.closePath();
+                    const shade = 0.08 + rand() * 0.04;
+                    ctx.fillStyle = `rgba(30, 36, 56, ${shade + 0.08})`;
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(60, 72, 110, 0.35)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+            }
+        }
+
+        function drawPlayerBuilding(g, level, isMe, name, id) {
+            const lvl = Math.max(1, Math.min(9, level || 1));
+            const center = iso(g.x + 1, g.y + 1);
+            const baseY = center.y + TILE_H / 2;
+            const w = 54;
+            const h = 34 + lvl * 16;
+
+            ctx.beginPath();
+            ctx.ellipse(center.x, baseY, w * 0.6, 14, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.fill();
+
+            const leftColor = isMe ? '#2b6cff' : '#2b3350';
+            const rightColor = isMe ? '#1d4fc4' : '#1a2138';
+            const topColor = isMe ? '#4f8dff' : '#3a4666';
+
+            ctx.beginPath();
+            ctx.moveTo(center.x - w / 2, baseY - h);
+            ctx.lineTo(center.x, baseY - h + 20);
+            ctx.lineTo(center.x, baseY);
+            ctx.lineTo(center.x - w / 2, baseY - 20);
+            ctx.closePath();
+            ctx.fillStyle = leftColor;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(center.x + w / 2, baseY - h);
+            ctx.lineTo(center.x, baseY - h + 20);
+            ctx.lineTo(center.x, baseY);
+            ctx.lineTo(center.x + w / 2, baseY - 20);
+            ctx.closePath();
+            ctx.fillStyle = rightColor;
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(center.x - w / 2, baseY - h);
+            ctx.lineTo(center.x, baseY - h - 20);
+            ctx.lineTo(center.x + w / 2, baseY - h);
+            ctx.lineTo(center.x, baseY - h + 20);
+            ctx.closePath();
+            ctx.fillStyle = topColor;
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(255, 210, 90, 0.75)';
+            for (let i = 0; i < lvl; i++) {
+                const wy = baseY - h + 14 + i * 14;
+                ctx.fillRect(center.x - w / 4, wy, 4, 5);
+                ctx.fillRect(center.x + w / 4 - 4, wy, 4, 5);
+            }
+
+            ctx.font = 'bold 12px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = isMe ? '#8fb3ff' : '#c9d1e6';
+            ctx.fillText(name, center.x, baseY - h - 34);
+
+            screenBuildings.push({
+                id, name,
+                screenX: center.x * zoom + cameraX,
+                screenY: baseY * zoom + cameraY,
+                topY: (baseY - h - 20) * zoom + cameraY,
+                bottomY: baseY * zoom + cameraY,
+                halfWidth: (w / 2) * zoom,
+            });
+        }
+
+        const screenBuildings = [];
+
+        function draw() {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, W, H);
+
+            const grad = ctx.createRadialGradient(W / 2, H / 2, 100, W / 2, H / 2, Math.max(W, H));
+            grad.addColorStop(0, '#141826');
+            grad.addColorStop(1, '#05060a');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.save();
+            ctx.translate(cameraX, cameraY);
+            ctx.scale(zoom, zoom);
+
+            for (let x = 0; x < GRID; x++) {
+                for (let y = 0; y < GRID; y++) {
+                    const p = iso(x, y);
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(p.x + TILE_W / 2, p.y + TILE_H / 2);
+                    ctx.lineTo(p.x, p.y + TILE_H);
+                    ctx.lineTo(p.x - TILE_W / 2, p.y + TILE_H / 2);
+                    ctx.closePath();
+                    ctx.fillStyle = 'rgba(30, 36, 56, 0.35)';
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(60, 72, 110, 0.25)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+            }
+
+            const all = [];
+            playersData.forEach(p => {
+                const g = cellToPos(p.cell);
+                const depth = g.x + 1 + g.y + 1;
+                all.push({ depth, item: p, gridPos: g });
+            });
+            all.sort((a, b) => a.depth - b.depth);
+
+            screenBuildings.length = 0;
+            for (const it of all) {
+                drawPlayerBuilding(it.gridPos, it.item.level, it.item.isMe, it.item.name, it.item.id);
+            }
+
+            ctx.restore();
+        }
+
+        function animate() {
+            draw();
+            requestAnimationFrame(animate);
+        }
+
+        const me = playersData.find(p => p.isMe);
+        if (me) {
+            const g = cellToPos(me.cell);
+            const p = iso(g.x + 1, g.y + 1);
+            cameraX = W / 2 - p.x;
+            cameraY = H / 2 - p.y;
+        }
+
+        let isDragging = false, moved = false, lastX = 0, lastY = 0;
+        wrapper.addEventListener('mousedown', (e) => { isDragging = true; moved = false; lastX = e.clientX; lastY = e.clientY; });
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - lastX, dy = e.clientY - lastY;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+            cameraX += dx; cameraY += dy;
+            lastX = e.clientX; lastY = e.clientY;
+        });
+        window.addEventListener('mouseup', () => { isDragging = false; });
+
+        wrapper.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            zoom += e.deltaY * -0.001;
+            zoom = Math.min(Math.max(0.5, zoom), 2.5);
+        }, { passive: false });
+
+        function showToast(text) {
+            toastEl.textContent = text;
+            toastEl.classList.add('active');
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => toastEl.classList.remove('active'), 2000);
+        }
+
+        canvas.addEventListener('click', (e) => {
+            if (moved) return;
+            const r = canvas.getBoundingClientRect();
+            const clickX = e.clientX - r.left;
+            const clickY = e.clientY - r.top;
+
+            for (const b of screenBuildings) {
+                if (clickX >= b.screenX - b.halfWidth && clickX <= b.screenX + b.halfWidth &&
+                    clickY >= b.topY && clickY <= b.bottomY) {
+                    window.location.href = `/site/${b.id}/`;
+                    return;
+                }
+            }
+        });
+
+        animate();
+    });
+    </script>
+</body>
+</html>

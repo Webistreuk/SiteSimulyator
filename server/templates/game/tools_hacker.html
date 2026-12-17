@@ -1,0 +1,104 @@
+{% extends 'game/base.html' %}
+{% block title %}Заказы на взлом{% endblock %}
+{% block extra_css %}
+<style>
+    .hk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 20px; }
+    @media (max-width: 900px) { .hk-grid { grid-template-columns: 1fr; } }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+    .panel h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); margin-bottom: 18px; font-weight: 700; }
+    .order-list { display: flex; flex-direction: column; gap: 12px; }
+    .order-item {
+        padding: 16px 18px; background: rgba(255,255,255,0.03);
+        border: 1px solid var(--border); border-radius: 12px;
+    }
+    .order-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; gap: 12px; }
+    .order-title { font-weight: 700; font-size: 15px; }
+    .order-reward { color: #2ed573; font-weight: 800; font-size: 16px; white-space: nowrap; }
+    .order-meta { color: var(--text-muted); font-size: 12px; margin-bottom: 10px; }
+    .order-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .order-btn {
+        padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+        background: transparent; color: var(--text-main); font-weight: 700; font-size: 12px;
+        cursor: pointer; font-family: inherit; transition: 0.2s;
+    }
+    .order-btn:hover { background: rgba(255,255,255,0.05); }
+    .order-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .order-btn.primary:hover { background: var(--accent-hover); }
+    .order-btn.danger:hover { border-color: #ff4757; color: #ff4757; }
+    .order-empty { padding: 30px; text-align: center; color: var(--text-muted); }
+    .order-status {
+        padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+        text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .order-status.open { background: rgba(108,92,231,0.15); color: #a29bfe; }
+    .order-status.taken { background: rgba(253,203,110,0.15); color: #fdcb6e; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>Заказы на взлом</h1>
+        <div class="subtitle">Берите заказы, ломайте сайты, получайте награду. Провал — штраф и потеря репутации.</div>
+    </div>
+
+    <div class="hk-grid">
+        <div class="panel">
+            <h2>Открытые заказы</h2>
+            <div class="order-list">
+                {% for o in open_orders %}
+                    <div class="order-item">
+                        <div class="order-head">
+                            <div class="order-title">{{ o.title }}</div>
+                            <div class="order-reward">{{ o.reward }} ⛁</div>
+                        </div>
+                        <div class="order-meta">
+                            Цель: {{ o.target_site.player.display_name }} · штраф за провал {{ o.penalty }} · {{ o.created_at|date:"d.m.Y" }}
+                        </div>
+                        <div class="order-actions">
+                            <form method="post" action="{% url 'hacker_take' o.id %}" style="display: inline;">
+                                {% csrf_token %}
+                                <button class="order-btn primary" type="submit">Взять заказ</button>
+                            </form>
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="order-empty">Открытых заказов нет. Появятся — как только кто-то разместит.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Мои заказы</h2>
+            <div class="order-list">
+                {% for o in my_orders %}
+                    <div class="order-item">
+                        <div class="order-head">
+                            <div class="order-title">{{ o.title }}</div>
+                            <div class="order-reward">{{ o.reward }} ⛁</div>
+                        </div>
+                        <div class="order-meta">
+                            Цель: {{ o.target_site.player.display_name }} · штраф {{ o.penalty }} · <span class="order-status {{ o.status }}">{{ o.get_status_display }}</span>
+                        </div>
+                        {% if o.status == 'taken' %}
+                        <div class="order-actions">
+                            <form method="post" action="{% url 'hacker_execute' o.id %}" style="display: inline;">
+                                {% csrf_token %}
+                                <input type="hidden" name="result" value="done">
+                                <button class="order-btn primary" type="submit">Выполнить</button>
+                            </form>
+                            <form method="post" action="{% url 'hacker_execute' o.id %}" style="display: inline;">
+                                {% csrf_token %}
+                                <input type="hidden" name="result" value="failed">
+                                <button class="order-btn danger" type="submit">Провалить</button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
+                {% empty %}
+                    <div class="order-empty">Вы ещё не брали заказы.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

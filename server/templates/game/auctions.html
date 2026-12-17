@@ -1,0 +1,113 @@
+{% extends "game/base.html" %}
+{% block title %}Аукционы{% endblock %}
+{% block extra_css %}
+<style>
+    .auc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-bottom: 32px; }
+    .auc-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; }
+    .auc-card:hover { border-color: var(--accent); }
+    .auc-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; gap: 8px; }
+    .auc-title { font-weight: 800; font-size: 16px; }
+    .auc-kind { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); background: rgba(255,255,255,0.05); padding: 3px 8px; border-radius: 6px; }
+    .auc-bid { font-size: 22px; font-weight: 800; color: #fdcb6e; margin: 8px 0; }
+    .auc-bid small { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+    .auc-timer { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+    .auc-timer.urgent { color: #ff4757; font-weight: 700; }
+    .auc-seller { font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+    .auc-empty { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .auc-empty .icon { font-size: 56px; opacity: 0.3; margin-bottom: 12px; }
+    .auc-form { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 24px; }
+    .auc-form h3 { font-size: 15px; margin-bottom: 12px; }
+    .auc-form select, .auc-form input { width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text-main); font-size: 14px; margin-bottom: 10px; font-family: inherit; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>🎯 Аукционы</h1>
+        <div class="subtitle">Ставки на лоты. Побеждает тот, кто предложил больше до истечения таймера.</div>
+    </div>
+
+    {% if my_listings %}
+    <div class="auc-form">
+        <h3>📤 Выставить лот на аукцион</h3>
+        <select id="listing-select">
+            {% for l in my_listings %}
+            <option value="{{ l.id }}">{{ l.title }} ({{ l.get_kind_display }}) — {{ l.price }} 💰</option>
+            {% endfor %}
+        </select>
+        <input id="start-price" type="number" min="1" value="100" placeholder="Стартовая цена">
+        <input id="duration" type="number" min="1" max="72" value="24" placeholder="Длительность (часов)">
+        <button class="btn-primary-lg" onclick="createAuction()">🎯 На аукцион</button>
+    </div>
+    {% endif %}
+
+    {% if auctions %}
+    <div class="auc-grid">
+        {% for a in auctions %}
+        <div class="auc-card" data-ends="{{ a.ends_at|date:'c' }}">
+            <div class="auc-head">
+                <div class="auc-title">{{ a.listing.title }}</div>
+                <div class="auc-kind">{{ a.listing.get_kind_display }}</div>
+            </div>
+            <div class="auc-seller">Продавец: {{ a.seller.display_name }}</div>
+            <div class="auc-bid">
+                {% if a.current_bid %}{{ a.current_bid }} 💰{% else %}Старт: {{ a.start_price }} 💰{% endif %}
+                {% if a.current_bidder %}<br><small>лидер: {{ a.current_bidder.display_name }}</small>{% endif %}
+            </div>
+            <div class="auc-timer" data-timer>⏳ до {{ a.ends_at|date:"d.m H:i" }}</div>
+            <a href="{% url 'auction_detail' a.id %}" class="btn-primary-lg" style="width:100%; justify-content:center; margin-top:auto;">Ставка →</a>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="auc-empty">
+        <div class="icon">🎯</div>
+        <div>Активных аукционов нет. Выставите лот из «Моих работ» или создайте лот на рынке.</div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function createAuction() {
+    const sel = document.getElementById('listing-select');
+    if (!sel) { toast('Нет лотов для аукциона'); return; }
+    const fd = new FormData();
+    fd.append('listing_id', sel.value);
+    fd.append('start_price', document.getElementById('start-price').value);
+    fd.append('duration_hours', document.getElementById('duration').value);
+    fetch('/auctions/create/', {
+        method: 'POST',
+        headers: {'X-CSRFToken': getCookie('csrftoken')},
+        body: fd,
+    }).then(() => { window.location.href = '/auctions/'; });
+}
+
+// Таймеры
+function updateTimers() {
+    document.querySelectorAll('.auc-card').forEach(card => {
+        const ends = new Date(card.dataset.ends).getTime();
+        const diff = ends - Date.now();
+        const el = card.querySelector('[data-timer]');
+        if (!el) return;
+        if (diff <= 0) {
+            el.textContent = '⏳ Завершён';
+            el.classList.remove('urgent');
+            return;
+        }
+        const h = Math.floor(diff / 3600000);
+        const m = Math.floor((diff % 3600000) / 60000);
+        const s = Math.floor((diff % 60000) / 1000);
+        el.textContent = `⏳ ${h}ч ${m}м ${s}с`;
+        if (diff < 300000) el.classList.add('urgent');
+    });
+}
+setInterval(updateTimers, 1000);
+updateTimers();
+
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

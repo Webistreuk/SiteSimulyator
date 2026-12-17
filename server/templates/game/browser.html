@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OSA Browser</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/game/css/game.css">
+<style>
+:root {
+  --bg: #0a0b10;
+  --panel: #141722;
+  --panel-2: #1a1e2c;
+  --surface: #1c2133;
+  --accent: #6c5ce7;
+  --accent-hover: #8174f0;
+  --accent-soft: rgba(108,92,231,.15);
+  --text: #f1f2f6;
+  --text-dim: #a4b0be;
+  --text-mute: #6b7280;
+  --border: #2f3542;
+  --danger: #ff4757;
+  --success: #2ed573;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ==================== ВКЛАДКИ ==================== */
+.chrome-top {
+  background: #0d0f17;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: flex-end;
+  padding: 0 8px;
+  min-height: 42px;
+  user-select: none;
+}
+.tabs {
+  display: flex;
+  gap: 2px;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-top: 8px;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: transparent;
+  border-radius: 10px 10px 0 0;
+  font-size: 12.5px;
+  cursor: pointer;
+  min-width: 150px;
+  max-width: 220px;
+  color: var(--text-dim);
+  transition: background .15s, color .15s;
+  position: relative;
+  flex-shrink: 0;
+}
+.tab:hover { background: rgba(255,255,255,.05); color: var(--text); }
+.tab.active {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 -1px 0 var(--border), -1px 0 0 var(--border), 1px 0 0 var(--border);
+}
+.tab-icon { font-size: 13px; flex-shrink: 0; }
+.tab-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.tab-close {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  padding: 3px;
+  border-radius: 5px;
+  font-size: 14px;
+  line-height: 1;
+  width: 20px;
+  height: 20px;
+  opacity: 0;
+  transition: opacity .15s, background .15s, color .15s;
+}
+.tab:hover .tab-close, .tab.active .tab-close { opacity: 1; }
+.tab-close:hover { background: rgba(255,71,87,.2); color: var(--danger); }
+.tab-new {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 18px;
+  line-height: 1;
+  transition: background .15s, color .15s;
+  margin-bottom: 4px;
+}
+.tab-new:hover { background: rgba(255,255,255,.08); color: var(--text); }
+.win-controls {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 4px 6px 12px;
+  border-left: 1px solid rgba(255,255,255,.06);
+  margin-left: 4px;
+}
+.win-controls button {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.win-controls button:hover { background: rgba(255,255,255,.08); color: var(--text); }
+
+/* ==================== АДРЕСНАЯ СТРОКА ==================== */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.nav-btn {
+  width: 34px;
+  height: 34px;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  border-radius: 8px;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.nav-btn:hover:not(:disabled) { background: rgba(255,255,255,.08); }
+.nav-btn:disabled { opacity: .25; cursor: not-allowed; }
+.address-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #06070c;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 14px;
+  height: 38px;
+  margin: 0 6px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.address-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(108,92,231,.15);
+}
+.lock-icon { font-size: 12px; opacity: .7; }
+.address-bar {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-size: 13px;
+  padding: 6px 0;
+  min-width: 0;
+}
+.address-bar::placeholder { color: var(--text-mute); }
+.fav-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 4px;
+  border-radius: 5px;
+}
+.fav-btn:hover { background: rgba(255,255,255,.08); color: var(--text); }
+
+/* ==================== ЗАКЛАДКИ ==================== */
+.bookmarks-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+  font-size: 12px;
+  min-height: 36px;
+}
+.bookmarks-bar::-webkit-scrollbar { display: none; }
+.bm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--text-dim);
+  text-decoration: none;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.bm:hover { background: rgba(255,255,255,.06); color: var(--text); }
+.bm-icon { font-size: 13px; }
+.bm-sep { width: 1px; height: 16px; background: var(--border); margin: 0 6px; }
+
+/* ==================== ОБЛАСТЬ ПРОСМОТРА ==================== */
+.viewport {
+  flex: 1;
+  position: relative;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+/* Контейнер страниц (вместо iframe) */
+.browser-content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--bg);
+  padding: 0;
+}
+.browser-content .container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+  width: 100%;
+}
+/* прячем дублирующую навигацию, футер, тосты внутри встроенных страниц */
+.browser-content .osa-nav,
+.browser-content .game-header,
+.browser-content .bottom-bar,
+.browser-content .kb-hint,
+.browser-content .toast {
+  display: none !important;
+}
+.browser-content main { padding: 28px 0; }
+.browser-content .page-head { margin-bottom: 24px; }
+
+.loading-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), #4f8dff);
+  width: 0;
+  opacity: 0;
+  z-index: 100;
+  transition: width .4s, opacity .3s;
+}
+.loading-bar.active { opacity: 1; }
+
+/* ==================== СТАРТОВАЯ СТРАНИЦА ==================== */
+.home-page {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(108,92,231,.12), transparent 50%),
+    radial-gradient(circle at 80% 80%, rgba(79,141,255,.10), transparent 50%),
+    var(--bg);
+  padding: 60px 20px 80px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.home-logo {
+  font-size: 72px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #6c5ce7, #4f8dff, #a29bfe);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: -2px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.home-tagline {
+  color: var(--text-dim);
+  font-size: 14px;
+  margin-bottom: 40px;
+}
+.home-search {
+  width: 100%;
+  max-width: 640px;
+  position: relative;
+  margin-bottom: 48px;
+}
+.home-search input {
+  width: 100%;
+  padding: 16px 56px 16px 24px;
+  background: var(--panel);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  color: var(--text);
+  font-size: 15px;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.home-search input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(108,92,231,.15);
+}
+.home-search input::placeholder { color: var(--text-mute); }
+.home-search-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.home-search-btn:hover { background: var(--accent-hover); }
+
+.tableau {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 12px;
+  width: 100%;
+  max-width: 760px;
+  margin-bottom: 40px;
+}
+.tableau-item {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .15s, transform .15s;
+  text-decoration: none;
+  color: var(--text);
+}
+.tableau-item:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.tableau-icon { font-size: 24px; margin-bottom: 6px; }
+.tableau-title {
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.news-section {
+  width: 100%;
+  max-width: 760px;
+  margin-bottom: 40px;
+}
+.news-section-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-dim);
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.news-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.news-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--text);
+  transition: border-color .15s;
+}
+.news-card:hover { border-color: var(--accent); }
+.news-icon { font-size: 20px; }
+.news-title { font-weight: 600; font-size: 12px; margin-bottom: 2px; }
+.news-text { font-size: 11px; color: var(--text-dim); line-height: 1.4; }
+
+/* ==================== ВЫДАЧА ==================== */
+.search-results {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: var(--bg);
+  overflow-y: auto;
+  padding: 24px 40px 60px;
+  display: none;
+}
+.search-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.search-query {
+  font-size: 18px;
+  font-weight: 700;
+}
+.search-query .q { color: var(--accent); }
+.search-close {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: 6px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.search-close:hover { border-color: var(--accent); color: var(--text); }
+
+.search-result {
+  display: block;
+  margin-bottom: 22px;
+  text-decoration: none;
+  color: var(--text);
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255,255,255,.03);
+}
+.search-result:hover { background: rgba(255,255,255,.02); }
+.search-result-url {
+  font-size: 12px;
+  color: #4f8dff;
+  margin-bottom: 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.search-result-favicon {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+}
+.search-result-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #74b9ff;
+  margin-bottom: 2px;
+}
+.search-result-snippet {
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  max-width: 600px;
+}
+.search-result-meta {
+  font-size: 11px;
+  color: var(--text-mute);
+  margin-top: 2px;
+}
+
+/* ==================== ПОДСКАЗКА ==================== */
+.kb-hint {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  z-index: 6;
+  background: rgba(10,11,16,.85);
+  border: 1px solid var(--border);
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+  display: flex;
+  gap: 10px;
+  pointer-events: none;
+}
+.kb-hint kbd {
+  background: var(--surface);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 10px;
+}
+</style>
+</head>
+<body>
+
+<div class="chrome-top">
+  <div class="tabs" id="tabs"></div>
+  <button class="tab-new" onclick="newTab()" title="Новая вкладка (Ctrl+T)">+</button>
+  <div class="win-controls">
+    <button title="Свернуть">−</button>
+    <button title="Развернуть">□</button>
+    <button class="close" title="Закрыть">×</button>
+  </div>
+</div>
+
+<div class="toolbar">
+  <button class="nav-btn" id="btn-back" onclick="goBack()">←</button>
+  <button class="nav-btn" id="btn-forward" onclick="goForward()">→</button>
+  <button class="nav-btn" onclick="reloadPage()">⟳</button>
+  <button class="nav-btn" onclick="goHome()">🏠</button>
+  <div class="address-wrap">
+    <span class="lock-icon">🔒</span>
+    <input id="address-bar" class="address-bar" placeholder="Введите URL или поисковый запрос..." autocomplete="off">
+    <button class="fav-btn" onclick="toggleBookmark()">☆</button>
+  </div>
+  <button class="nav-btn" onclick="focusSearch()">🔍</button>
+</div>
+
+<div class="bookmarks-bar">
+  <a href="#" class="bm" onclick="navigateTo('/map/'); return false;"><span class="bm-icon">🗺</span> Карта</a>
+  <a href="#" class="bm" onclick="navigateTo('/servers/'); return false;"><span class="bm-icon">🖥</span> Серверы</a>
+  <a href="#" class="bm" onclick="navigateTo('/market/'); return false;"><span class="bm-icon">🛒</span> Рынок</a>
+  <a href="#" class="bm" onclick="navigateTo('/auctions/'); return false;"><span class="bm-icon">🎯</span> Аукционы</a>
+  <span class="bm-sep"></span>
+  <a href="#" class="bm" onclick="navigateTo('/orders/'); return false;"><span class="bm-icon">📋</span> Заказы</a>
+  <a href="#" class="bm" onclick="navigateTo('/rentals/'); return false;"><span class="bm-icon">🏠</span> Аренда</a>
+  <a href="#" class="bm" onclick="navigateTo('/templates/'); return false;"><span class="bm-icon">📐</span> Шаблоны</a>
+  <span class="bm-sep"></span>
+  <a href="#" class="bm" onclick="navigateTo('/works/'); return false;"><span class="bm-icon">📁</span> Работы</a>
+  <a href="#" class="bm" onclick="navigateTo('/alliances/'); return false;"><span class="bm-icon">⚔️</span> Альянсы</a>
+  <a href="#" class="bm" onclick="navigateTo('/tools/'); return false;"><span class="bm-icon">🖥</span> Программы</a>
+  <span class="bm-sep"></span>
+  <a href="#" class="bm" onclick="navigateTo('/achievements/'); return false;"><span class="bm-icon">🏆</span> Достижения</a>
+  <a href="#" class="bm" onclick="navigateTo('/world/'); return false;"><span class="bm-icon">🌍</span> Мир</a>
+  <a href="#" class="bm" onclick="navigateTo('/perks/'); return false;"><span class="bm-icon">⭐</span> Перки</a>
+  <a href="#" class="bm" onclick="navigateTo('/notifications/'); return false;"><span class="bm-icon">🔔</span> Уведомления</a>
+  <a href="#" class="bm" onclick="navigateTo('/profile/'); return false;"><span class="bm-icon">👤</span> Профиль</a>
+</div>
+
+<div class="viewport">
+  <div class="loading-bar" id="loading-bar"></div>
+
+  <!-- Контейнер страниц -->
+  <div id="browser-frame" class="browser-content"></div>
+
+  <!-- СТАРТОВАЯ СТРАНИЦА -->
+  <div class="home-page" id="home-page" style="display:none;">
+    <div class="home-logo">OSA</div>
+    <div class="home-tagline">Online Site Simulator · Браузер</div>
+    <div class="home-search">
+      <input id="home-search-input" placeholder="Поиск сайтов, игроков, дизайнов, альянсов..." onkeydown="if(event.key==='Enter') homeSearch()">
+      <button class="home-search-btn" onclick="homeSearch()">🔍</button>
+    </div>
+
+    <div class="tableau">
+      <a class="tableau-item" href="#" onclick="navigateTo('/map/'); return false;">
+        <div class="tableau-icon">🗺</div>
+        <div class="tableau-title">Карта</div>
+      </a>
+      <a class="tableau-item" href="#" onclick="navigateTo('/servers/'); return false;">
+        <div class="tableau-icon">🖥</div>
+        <div class="tableau-title">Серверы</div>
+      </a>
+      <a class="tableau-item" href="#" onclick="navigateTo('/market/'); return false;">
+        <div class="tableau-icon">🛒</div>
+        <div class="tableau-title">Рынок</div>
+      </a>
+      <a class="tableau-item" href="#" onclick="navigateTo('/auctions/'); return false;">
+        <div class="tableau-icon">🎯</div>
+        <div class="tableau-title">Аукционы</div>
+      </a>
+      <a class="tableau-item" href="#" onclick="navigateTo('/orders/'); return false;">
+        <div class="tableau-icon">📋</div>
+        <div class="tableau-title">Заказы</div>
+      </a>
+      <a class="tableau-item" href="#" onclick="navigateTo('/rentals/'); return false;">
+        <div class="tableau-icon">🏠</div>
+        <div class="tableau-title">Аренда</div>
+      </a>
+      <a class="tableau-item" href="#" onclick="navigateTo('/templates/'); return false;">
+        <div class="tableau-icon">📐</div>
+        <div class="tableau-title">Шаблоны</div>
+      </a>
+      <a class="tableau-item" href="#" onclick="navigateTo('/works/'); return false;">
+        <div class="tableau-icon">📁</div>
+        <div class="tableau-title">Работы</div>
+      </a>
+    </div>
+
+    {% if news %}
+    <div class="news-section">
+      <div class="news-section-title">📰 Лента новостей</div>
+      <div class="news-grid">
+        {% for n in news %}
+        <a class="news-card" href="#" onclick="event.preventDefault(); navigateTo('{{ n.link|escapejs }}');">
+          <div class="news-icon">{{ n.icon }}</div>
+          <div>
+            <div class="news-title">{{ n.title }}</div>
+            <div class="news-text">{{ n.body }}</div>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="search-results" id="search-results"></div>
+
+  <div class="kb-hint">
+    <span><kbd>Ctrl</kbd>+<kbd>T</kbd></span>
+    <span><kbd>Ctrl</kbd>+<kbd>W</kbd></span>
+    <span><kbd>Ctrl</kbd>+<kbd>L</kbd></span>
+  </div>
+</div>
+
+<script>
+// ==================== СОСТОЯНИЕ ====================
+const state = {
+  tabs: [],
+  activeTabId: null,
+  nextTabId: 1,
+  bookmarks: loadBookmarks(),
+};
+const HOME_URL = 'about:home';
+const frame = document.getElementById('browser-frame');
+const homePage = document.getElementById('home-page');
+const searchResults = document.getElementById('search-results');
+const addressBar = document.getElementById('address-bar');
+const loadingBar = document.getElementById('loading-bar');
+const tabsEl = document.getElementById('tabs');
+
+// ==================== ВКЛАДКИ ====================
+function createTab(url) {
+  const tab = {
+    id: state.nextTabId++,
+    title: 'Новая вкладка',
+    url: url || HOME_URL,
+    history: [url || HOME_URL],
+    historyIndex: 0,
+  };
+  state.tabs.push(tab);
+  return tab;
+}
+function newTab(url) {
+  const tab = createTab(url);
+  setActiveTab(tab.id);
+  if (url && url !== HOME_URL) loadUrl(url);
+  else showHome();
+  addressBar.focus();
+}
+function setActiveTab(id) {
+  state.activeTabId = id;
+  renderTabs();
+  const tab = getActiveTab();
+  if (tab) {
+    addressBar.value = tab.url === HOME_URL ? '' : tab.url;
+    updateNavButtons();
+  }
+}
+function getActiveTab() {
+  return state.tabs.find(t => t.id === state.activeTabId);
+}
+function closeTab(id) {
+  const idx = state.tabs.findIndex(t => t.id === id);
+  if (idx < 0) return;
+  state.tabs.splice(idx, 1);
+  if (state.tabs.length === 0) { newTab(); return; }
+  if (state.activeTabId === id) {
+    const nextIdx = Math.min(idx, state.tabs.length - 1);
+    setActiveTab(state.tabs[nextIdx].id);
+    loadTabContent(state.tabs[nextIdx]);
+  } else {
+    renderTabs();
+  }
+}
+function renderTabs() {
+  tabsEl.innerHTML = '';
+  state.tabs.forEach(tab => {
+    const el = document.createElement('div');
+    el.className = 'tab' + (tab.id === state.activeTabId ? ' active' : '');
+    el.onclick = () => { setActiveTab(tab.id); loadTabContent(tab); };
+    const icon = document.createElement('span');
+    icon.className = 'tab-icon';
+    icon.textContent = getUrlIcon(tab.url);
+    const title = document.createElement('span');
+    title.className = 'tab-title';
+    title.textContent = tab.title;
+    const close = document.createElement('button');
+    close.className = 'tab-close';
+    close.textContent = '×';
+    close.onclick = (e) => { e.stopPropagation(); closeTab(tab.id); };
+    el.appendChild(icon);
+    el.appendChild(title);
+    el.appendChild(close);
+    tabsEl.appendChild(el);
+  });
+}
+function getUrlIcon(url) {
+  if (!url || url === HOME_URL) return '🏠';
+  const icons = { '/map': '🗺', '/servers': '🖥', '/market': '🛒', '/alliances': '⚔️', '/tools': '🖥', '/works': '📁', '/profile': '👤', '/achievements': '🏆', '/world': '🌍', '/notifications': '🔔', '/auctions': '🎯', '/orders': '📋', '/rentals': '🏠', '/templates': '📐', '/perks': '⭐', '/site/': '🖥' };
+  for (const [prefix, icon] of Object.entries(icons)) {
+    if (url.startsWith(prefix)) return icon;
+  }
+  return '🌐';
+}
+
+// ==================== НАВИГАЦИЯ ====================
+function normalizeUrl(input) {
+  if (!input) return null;
+  input = input.trim();
+  if (input === HOME_URL) return HOME_URL;
+  if (input.startsWith('http://') || input.startsWith('https://')) {
+    try {
+      const u = new URL(input);
+      return u.pathname + u.search + u.hash;
+    } catch (e) { return input; }
+  }
+  if (input.startsWith('about:')) return input;
+  if (!input.startsWith('/')) input = '/' + input;
+  if (!input.includes('?') && !/\.[a-zA-Z0-9]+$/.test(input) && !input.endsWith('/')) input += '/';
+  return input;
+}
+function navigateTo(url) {
+  if (!url) return;
+  const normalized = normalizeUrl(url);
+  const tab = getActiveTab();
+  if (!tab) return;
+  tab.history = tab.history.slice(0, tab.historyIndex + 1);
+  tab.history.push(normalized);
+  tab.historyIndex = tab.history.length - 1;
+  tab.url = normalized;
+  loadUrl(normalized);
+  updateNavButtons();
+}
+
+// ==================== ВСТАВКА СТРАНИЦЫ (CSS + MAIN) ====================
+function injectPage(doc) {
+  // 1. Собираем все <style> и <link rel="stylesheet"> из <head> чужой страницы.
+  //    Пропускаем общий game.css и Google Fonts — они уже подключены в браузере.
+  const headNodes = [];
+  doc.head.querySelectorAll('style, link[rel="stylesheet"]').forEach(el => {
+    if (el.tagName === 'LINK') {
+      const href = el.getAttribute('href') || '';
+      if (/fonts\.googleapis|game\.css/.test(href)) return;
+    }
+    headNodes.push(el.cloneNode(true));
+  });
+
+  // 2. Убираем старые инъекции стилей
+  frame.querySelectorAll('style[data-injected], link[data-injected]').forEach(s => s.remove());
+
+  // 3. Достаём <main> (или body, если main нет)
+  const main = doc.querySelector('main') || doc.body;
+  // Убираем скрипты и дублирующую навигацию
+  main.querySelectorAll('script').forEach(s => s.remove());
+  main.querySelectorAll('.osa-nav').forEach(n => n.remove());
+
+  // 4. Очищаем контейнер и вставляем сначала стили, потом контент
+  frame.innerHTML = '';
+  headNodes.forEach(n => {
+    n.setAttribute('data-injected', '1');
+    frame.appendChild(n);
+  });
+  frame.appendChild(main);
+
+  // 5. Нейтрализуем position:fixed/sticky у вставленного контента
+  frame.querySelectorAll('[style*="position:fixed"], [style*="position: fixed"], [style*="position:sticky"], [style*="position: sticky"]').forEach(el => {
+    el.style.position = 'static';
+  });
+
+  // 6. Перехватываем ссылки
+  frame.querySelectorAll('a[href]').forEach(a => {
+    const href = a.getAttribute('href');
+    if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+    if (a.target === '_blank') return;
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      navigateTo(href);
+    });
+  });
+
+  // 7. Перехватываем формы
+  frame.querySelectorAll('form').forEach(form => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const action = form.getAttribute('action') || '';
+      const method = (form.method || 'POST').toUpperCase();
+      const params = new URLSearchParams(fd);
+      let target = action || window.location.pathname;
+      const opts = {
+        method,
+        credentials: 'same-origin',
+        headers: { 'X-CSRFToken': getCookie('csrftoken') },
+      };
+      if (method === 'POST') {
+        opts.headers['Content-Type'] = 'application/x-www-form-urlencoded';
+        opts.body = params.toString();
+      } else {
+        target += (target.includes('?') ? '&' : '?') + params.toString();
+      }
+      try {
+        const r = await fetch(target, opts);
+        const text = await r.text();
+        const d = new DOMParser().parseFromString(text, 'text/html');
+        injectPage(d);
+      } catch (err) {
+        frame.innerHTML = `<div style="padding:60px;text-align:center;color:#ff4757;">Ошибка: ${err.message}</div>`;
+      }
+    });
+  });
+}
+
+// ==================== ЗАГРУЗКА СТРАНИЦЫ ЧЕРЕЗ FETCH ====================
+async function loadUrl(url) {
+  hideHome();
+  hideSearch();
+  frame.style.display = 'block';
+  if (url === HOME_URL) { showHome(); return; }
+
+  showLoading(true);
+  const tab = getActiveTab();
+  if (tab) {
+    tab.url = url;
+    addressBar.value = url;
+    tab.title = getPageTitle(url);
+    renderTabs();
+  }
+
+  try {
+    const resp = await fetch(url, {
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    });
+
+    if (resp.redirected) {
+      const finalUrl = new URL(resp.url).pathname;
+      if (finalUrl.startsWith('/login')) {
+        frame.innerHTML = `<div style="padding:60px;text-align:center;color:#ff4757;font-size:16px;">Вы не авторизованы. <a href="/login/" style="color:var(--accent);">Войти</a></div>`;
+        showLoading(false);
+        return;
+      }
+    }
+
+    if (!resp.ok) {
+      frame.innerHTML = `<div style="padding:60px;text-align:center;color:#ff4757;font-size:16px;">Ошибка ${resp.status}: ${resp.statusText}</div>`;
+      showLoading(false);
+      return;
+    }
+
+    const html = await resp.text();
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+
+    injectPage(doc);
+
+    const titleEl = doc.querySelector('title');
+    if (titleEl && tab) {
+      tab.title = titleEl.textContent.trim().replace(/^.*?·\s*/, '') || getPageTitle(url);
+      renderTabs();
+    }
+
+    showLoading(false);
+  } catch (e) {
+    frame.innerHTML = `<div style="padding:60px;text-align:center;color:#ff4757;font-size:16px;">Ошибка сети: ${e.message}</div>`;
+    showLoading(false);
+  }
+}
+
+function getPageTitle(url) {
+  const pages = { '/map/': 'Карта', '/servers/': 'Серверы', '/market/': 'Рынок', '/works/': 'Работы', '/alliances/': 'Альянсы', '/tools/': 'Программы', '/profile/': 'Профиль', '/achievements/': 'Достижения', '/world/': 'Мир', '/notifications/': 'Уведомления', '/auctions/': 'Аукционы', '/orders/': 'Заказы', '/rentals/': 'Аренда', '/templates/': 'Шаблоны', '/perks/': 'Перки' };
+  return pages[url] || (url.startsWith('/site/') ? 'Сайт' : 'Страница');
+}
+function loadTabContent(tab) {
+  addressBar.value = tab.url === HOME_URL ? '' : tab.url;
+  if (tab.url === HOME_URL) showHome();
+  else loadUrl(tab.url);
+  updateNavButtons();
+}
+function goBack() {
+  const tab = getActiveTab();
+  if (!tab || tab.historyIndex <= 0) return;
+  tab.historyIndex--;
+  tab.url = tab.history[tab.historyIndex];
+  if (tab.url === HOME_URL) showHome(); else loadUrl(tab.url);
+  addressBar.value = tab.url === HOME_URL ? '' : tab.url;
+  updateNavButtons();
+}
+function goForward() {
+  const tab = getActiveTab();
+  if (!tab || tab.historyIndex >= tab.history.length - 1) return;
+  tab.historyIndex++;
+  tab.url = tab.history[tab.historyIndex];
+  if (tab.url === HOME_URL) showHome(); else loadUrl(tab.url);
+  addressBar.value = tab.url === HOME_URL ? '' : tab.url;
+  updateNavButtons();
+}
+function reloadPage() {
+  const tab = getActiveTab();
+  if (!tab) return;
+  if (tab.url === HOME_URL) showHome(); else loadUrl(tab.url);
+}
+function goHome() { navigateTo(HOME_URL); }
+function updateNavButtons() {
+  const tab = getActiveTab();
+  document.getElementById('btn-back').disabled = !tab || tab.historyIndex <= 0;
+  document.getElementById('btn-forward').disabled = !tab || tab.historyIndex >= tab.history.length - 1;
+}
+
+// ==================== АДРЕСНАЯ СТРОКА ====================
+function navigate() {
+  const input = addressBar.value.trim();
+  if (!input) return;
+  if (input.startsWith('/') || input.startsWith('http') || input.startsWith('about:')) {
+    const url = normalizeUrl(input);
+    if (url) navigateTo(url);
+    return;
+  }
+  doSearch(input);
+}
+addressBar.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') navigate();
+  else if (e.key === 'Escape') {
+    const tab = getActiveTab();
+    if (tab) addressBar.value = tab.url === HOME_URL ? '' : tab.url;
+    addressBar.blur();
+  }
+});
+function focusSearch() { addressBar.focus(); addressBar.select(); }
+
+// ==================== ПОИСК ====================
+async function doSearch(query) {
+  query = (query || '').trim();
+  if (!query) return;
+  hideHome();
+  frame.style.display = 'none';
+  searchResults.style.display = 'block';
+  searchResults.innerHTML = '<div style="text-align:center;padding:60px;color:var(--text-dim);">Поиск...</div>';
+  try {
+    const r = await fetch(`/api/search/?q=${encodeURIComponent(query)}`, { credentials: 'same-origin' });
+    const j = await r.json();
+    if (!j.ok) {
+      searchResults.innerHTML = `<div style="text-align:center;padding:60px;color:var(--danger);">Ошибка: ${escapeHtml(j.error || '?')}</div>`;
+      return;
+    }
+    renderSearchResults(j, query);
+  } catch (e) {
+    searchResults.innerHTML = `<div style="text-align:center;padding:60px;color:var(--danger);">Ошибка сети</div>`;
+  }
+}
+function renderSearchResults(j, query) {
+  const groups = j.groups || {};
+  const typeTitles = { page: 'Страницы', site: 'Сайты', player: 'Игроки', design: 'Дизайны', listing: 'Лоты', alliance: 'Альянсы', template: 'Шаблоны', auction: 'Аукционы', event: 'События' };
+  let html = `<div class="search-header"><div class="search-query">Результаты поиска: <span class="q">${escapeHtml(query)}</span></div><button class="search-close" onclick="closeSearch()">✕ Закрыть</button></div>`;
+  if (j.total === 0) {
+    html += `<div style="text-align:center;padding:60px;color:var(--text-dim);">Ничего не найдено</div>`;
+  } else {
+    Object.entries(groups).forEach(([type, items]) => {
+      if (!items || !items.length) return;
+      html += `<div style="margin-bottom:24px;"><div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text-dim);margin-bottom:12px;">${typeTitles[type] || type}</div>`;
+      items.forEach(item => {
+        const url = escapeHtml(item.url || '/');
+        const title = escapeHtml(item.title || '');
+        const snippet = escapeHtml(item.subtitle || '');
+        const meta = escapeHtml(item.meta || '');
+        html += `<a class="search-result" href="#" onclick="event.preventDefault(); navigateTo('${url}');">
+          <div class="search-result-url"><span class="search-result-favicon">${item.icon || '🌐'}</span>${url}</div>
+          <div class="search-result-title">${title}</div>
+          <div class="search-result-snippet">${snippet}</div>
+          ${meta ? `<div class="search-result-meta">${meta}</div>` : ''}
+        </a>`;
+      });
+      html += `</div>`;
+    });
+  }
+  searchResults.innerHTML = html;
+}
+function closeSearch() {
+  hideSearch();
+  frame.style.display = 'block';
+  const tab = getActiveTab();
+  if (tab) { if (tab.url === HOME_URL) showHome(); else loadUrl(tab.url); }
+}
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text == null ? '' : String(text);
+  return div.innerHTML;
+}
+
+// ==================== СТАРТ / ПОИСК ====================
+function showHome() {
+  hideSearch();
+  frame.style.display = 'none';
+  homePage.style.display = 'flex';
+  setTimeout(() => document.getElementById('home-search-input').focus(), 50);
+  const tab = getActiveTab();
+  if (tab) { tab.url = HOME_URL; tab.title = 'Новая вкладка'; renderTabs(); }
+}
+function hideHome() { homePage.style.display = 'none'; }
+function hideSearch() { searchResults.style.display = 'none'; }
+function homeSearch() {
+  const input = document.getElementById('home-search-input');
+  const query = input.value.trim();
+  if (!query) return;
+  addressBar.value = query;
+  doSearch(query);
+  input.value = '';
+}
+
+// ==================== ЗАГРУЗКА ====================
+function showLoading(on) {
+  if (on) {
+    loadingBar.classList.add('active');
+    loadingBar.style.width = '30%';
+    setTimeout(() => { if (loadingBar.classList.contains('active')) loadingBar.style.width = '70%'; }, 200);
+    setTimeout(() => { if (loadingBar.classList.contains('active')) loadingBar.style.width = '90%'; }, 600);
+  } else {
+    loadingBar.style.width = '100%';
+    setTimeout(() => { loadingBar.classList.remove('active'); setTimeout(() => loadingBar.style.width = '0', 300); }, 150);
+  }
+}
+
+// ==================== ЗАКЛАДКИ ====================
+function loadBookmarks() {
+  try { return JSON.parse(localStorage.getItem('osa_bm') || '[]'); } catch (e) { return []; }
+}
+function toggleBookmark() {
+  const tab = getActiveTab();
+  if (!tab || tab.url === HOME_URL) return;
+  const list = state.bookmarks;
+  const idx = list.findIndex(b => b.url === tab.url);
+  if (idx >= 0) list.splice(idx, 1);
+  else list.unshift({ title: tab.title, url: tab.url });
+  localStorage.setItem('osa_bm', JSON.stringify(list.slice(0, 30)));
+}
+
+// ==================== КЛАВИШИ ====================
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key === 't') { e.preventDefault(); newTab(); }
+  else if (e.ctrlKey && e.key === 'w') { e.preventDefault(); const t = getActiveTab(); if (t) closeTab(t.id); }
+  else if (e.ctrlKey && e.key === 'l') { e.preventDefault(); addressBar.focus(); addressBar.select(); }
+  else if (e.ctrlKey && e.key === 'r') { e.preventDefault(); reloadPage(); }
+  else if (e.ctrlKey && e.key === 'k') { e.preventDefault(); focusSearch(); }
+  else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); goBack(); }
+  else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); goForward(); }
+});
+
+// ==================== УТИЛИТЫ ====================
+function getCookie(name) {
+  const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+  return m ? decodeURIComponent(m[2]) : null;
+}
+
+// ==================== СТАРТ ====================
+newTab();
+</script>
+</body>
+</html>

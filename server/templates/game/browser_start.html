@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Новая вкладка</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        font-family: 'Inter', -apple-system, sans-serif;
+        background: linear-gradient(135deg, #0a0b10 0%, #141722 100%);
+        color: #f1f2f6;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 50px 20px;
+    }
+    .logo {
+        font-size: 64px;
+        font-weight: 900;
+        background: linear-gradient(135deg, #6c5ce7, #4f8dff);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        margin-bottom: 8px;
+    }
+    .tagline {
+        color: #a4b0be;
+        font-size: 15px;
+        margin-bottom: 32px;
+    }
+    .search-box {
+        width: 100%;
+        max-width: 640px;
+        background: #1a1d27;
+        border: 1px solid #2f3542;
+        border-radius: 50px;
+        padding: 14px 24px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 40px;
+        transition: 0.2s;
+    }
+    .search-box:focus-within {
+        border-color: #6c5ce7;
+        box-shadow: 0 0 0 4px rgba(108, 92, 231, 0.15);
+    }
+    .search-box input {
+        flex: 1;
+        background: transparent;
+        border: none;
+        outline: none;
+        color: #f1f2f6;
+        font-size: 16px;
+        font-family: inherit;
+    }
+    .search-box button {
+        background: #6c5ce7;
+        border: none;
+        color: #fff;
+        padding: 8px 20px;
+        border-radius: 20px;
+        font-weight: 700;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 14px;
+    }
+    .search-box button:hover { background: #8174f0; }
+    .section { width: 100%; max-width: 960px; margin-bottom: 32px; }
+    .section-title {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        color: #a4b0be;
+        margin-bottom: 14px;
+        font-weight: 700;
+    }
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 12px;
+    }
+    .card {
+        background: #141722;
+        border: 1px solid #2f3542;
+        border-radius: 12px;
+        padding: 16px;
+        text-decoration: none;
+        color: #f1f2f6;
+        transition: 0.2s;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        cursor: pointer;
+    }
+    .card:hover {
+        border-color: #6c5ce7;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 16px rgba(108, 92, 231, 0.15);
+    }
+    .card-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #6c5ce7, #4f8dff);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
+        color: #fff;
+        font-weight: 800;
+    }
+    .card-body { flex: 1; min-width: 0; }
+    .card-name {
+        font-weight: 700;
+        font-size: 14px;
+        margin-bottom: 2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .card-meta {
+        font-size: 12px;
+        color: #a4b0be;
+    }
+    .empty {
+        text-align: center;
+        color: #a4b0be;
+        font-size: 14px;
+        padding: 20px;
+    }
+</style>
+</head>
+<body>
+
+<div class="logo">OSA</div>
+<div class="tagline">Твой браузер в мире Online Site Simulator</div>
+
+<div class="search-box">
+    <span>🔍</span>
+    <input id="search-input" placeholder="Поиск сайтов, игроков, дизайнов..." autofocus
+           onkeydown="if(event.key==='Enter') doSearch()">
+    <button onclick="doSearch()">Найти</button>
+</div>
+
+<div id="search-results-section" style="display: none; width: 100%; max-width: 960px; margin-bottom: 32px;">
+    <div class="section-title" id="search-results-title"></div>
+    <div class="grid" id="search-results-grid"></div>
+</div>
+
+{% if my_sites %}
+<div class="section">
+    <div class="section-title">🖥 Мои сайты</div>
+    <div class="grid">
+        {% for s in my_sites %}
+        <div class="card" onclick="navigate('/site/{{ s.player.id }}/{{ s.id }}/')">
+            <div class="card-icon">{{ s.title|first|upper }}</div>
+            <div class="card-body">
+                <div class="card-name">{{ s.title }}{% if s.is_current %} ⭐{% endif %}</div>
+                <div class="card-meta">👥 {{ s.traffic }} · ур. {{ s.level }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if top_sites %}
+<div class="section">
+    <div class="section-title">🏆 Топ сайтов</div>
+    <div class="grid">
+        {% for s in top_sites %}
+        <div class="card" onclick="navigate('/site/{{ s.player.id }}/{{ s.id }}/')">
+            <div class="card-icon">{{ s.title|first|upper }}</div>
+            <div class="card-body">
+                <div class="card-name">{{ s.title }}</div>
+                <div class="card-meta">{{ s.player.display_name }} · 👥 {{ s.traffic }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<div class="section">
+    <div class="section-title">💡 Быстрые ссылки</div>
+    <div class="grid">
+        <div class="card" onclick="navigate('/market/')">
+            <div class="card-icon">🛒</div>
+            <div class="card-body">
+                <div class="card-name">Рынок</div>
+                <div class="card-meta">Купить или продать</div>
+            </div>
+        </div>
+        <div class="card" onclick="navigate('/auctions/')">
+            <div class="card-icon">🎯</div>
+            <div class="card-body">
+                <div class="card-name">Аукционы</div>
+                <div class="card-meta">Ставки на лоты</div>
+            </div>
+        </div>
+        <div class="card" onclick="navigate('/orders/')">
+            <div class="card-icon">📋</div>
+            <div class="card-body">
+                <div class="card-name">Заказы</div>
+                <div class="card-meta">На разработку</div>
+            </div>
+        </div>
+        <div class="card" onclick="navigate('/rentals/')">
+            <div class="card-icon">🏠</div>
+            <div class="card-body">
+                <div class="card-name">Аренда</div>
+                <div class="card-meta">Сдать или взять</div>
+            </div>
+        </div>
+        <div class="card" onclick="navigate('/world/')">
+            <div class="card-icon">🌍</div>
+            <div class="card-body">
+                <div class="card-name">Лента мира</div>
+                <div class="card-meta">Что происходит</div>
+            </div>
+        </div>
+        <div class="card" onclick="navigate('/perks/')">
+            <div class="card-icon">⭐</div>
+            <div class="card-body">
+                <div class="card-name">Перки</div>
+                <div class="card-meta">Прокачка роли</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function navigate(url) {
+    // Если мы в iframe браузера — вызываем navigate родителя
+    try {
+        if (window.parent && window.parent !== window && window.parent.navigate) {
+            window.parent.navigate(url);
+            return;
+        }
+    } catch (e) {}
+    // Fallback — прямо в текущем окне
+    window.location.href = url;
+}
+
+function doSearch() {
+    const q = document.getElementById('search-input').value.trim();
+    if (!q) return;
+    if (q.startsWith('/')) {
+        navigate(q);
+    } else {
+        navigate('/browser/?q=' + encodeURIComponent(q));
+    }
+}
+
+// Если в URL ?q= — показываем результаты
+const urlParams = new URLSearchParams(location.search);
+const initialQuery = urlParams.get('q');
+if (initialQuery) {
+    document.getElementById('search-input').value = initialQuery;
+    fetch('/api/search/?q=' + encodeURIComponent(initialQuery))
+        .then(r => r.json())
+        .then(j => {
+            if (j.ok && j.results.length) {
+                const section = document.getElementById('search-results-section');
+                const grid = document.getElementById('search-results-grid');
+                document.getElementById('search-results-title').textContent = '🔍 Результаты: ' + j.results.length;
+                section.style.display = 'block';
+                j.results.forEach(r => {
+                    const a = document.createElement('div');
+                    a.className = 'card';
+                    a.onclick = () => navigate(r.url);
+                    a.innerHTML = `
+                        <div class="card-icon">${r.icon}</div>
+                        <div class="card-body">
+                            <div class="card-name">${escapeHtml(r.title)}</div>
+                            <div class="card-meta">${escapeHtml(r.subtitle)}</div>
+                        </div>
+                    `;
+                    grid.appendChild(a);
+                });
+            }
+        });
+}
+
+function escapeHtml(s) {
+    if (!s) return '';
+    return String(s).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+}
+</script>
+
+</body>
+</html>

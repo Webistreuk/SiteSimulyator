@@ -1,0 +1,84 @@
+{% extends 'game/base.html' %}
+{% block title %}Программы{% endblock %}
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>🖥 Программы</h1>
+        <div class="subtitle">Инструменты для вашей роли</div>
+    </div>
+
+    {% if not profile.role %}
+    <div style="background: rgba(255,71,87,0.08); border: 1px solid var(--danger); border-radius: 12px; padding: 14px 18px; margin-bottom: 24px; font-size: 13px; color: #ff7a87;">
+        ⚠️ Сначала выберите роль. <a href="{% url 'role_choose' %}" style="color: var(--accent); font-weight: 700;">Выбрать роль →</a>
+    </div>
+    {% endif %}
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
+
+        <a href="{% if profile.role == 'designer' %}{% url 'designer_studio' %}{% else %}#{% endif %}"
+           class="tool-card" data-role="designer">
+            <div class="tool-icon">🎨</div>
+            <div class="tool-name">Дизайн-студия</div>
+            <div class="tool-desc">Создавайте макеты сайтов. Продавайте на рынке.</div>
+            {% if profile.role != 'designer' %}<div class="tool-locked">Только для дизайнеров</div>{% endif %}
+        </a>
+
+        <a href="{% if profile.role == 'programmer' %}{% url 'programmer_editor' %}{% else %}#{% endif %}"
+           class="tool-card" data-role="programmer">
+            <div class="tool-icon">💻</div>
+            <div class="tool-name">IDE Программиста</div>
+            <div class="tool-desc">Пишите HTML-код сайтов. Создавайте серверы.</div>
+            {% if profile.role != 'programmer' %}<div class="tool-locked">Только для программистов</div>{% endif %}
+        </a>
+
+        <a href="{% if profile.role == 'marketer' %}{% url 'marketer_campaigns' %}{% else %}#{% endif %}"
+           class="tool-card" data-role="marketer">
+            <div class="tool-icon">📈</div>
+            <div class="tool-name">Маркетинг-панель</div>
+            <div class="tool-desc">Рекламные кампании. Нагоняйте трафик клиентам.</div>
+            {% if profile.role != 'marketer' %}<div class="tool-locked">Только для маркетологов</div>{% endif %}
+        </a>
+
+        <a href="{% if profile.role == 'lawyer' %}{% url 'lawyer_cases' %}{% else %}#{% endif %}"
+           class="tool-card" data-role="lawyer">
+            <div class="tool-icon">⚖️</div>
+            <div class="tool-name">Юридический офис</div>
+            <div class="tool-desc">Ищите украденные дизайны. Подавайте иски.</div>
+            {% if profile.role != 'lawyer' %}<div class="tool-locked">Только для юристов</div>{% endif %}
+        </a>
+
+        <a href="{% if profile.role == 'hacker' %}{% url 'hacker_orders' %}{% else %}#{% endif %}"
+           class="tool-card" data-role="hacker">
+            <div class="tool-icon">🕶️</div>
+            <div class="tool-name">Терминал Хакера</div>
+            <div class="tool-desc">Принимайте заказы на взлом. Получайте награды.</div>
+            {% if profile.role != 'hacker' %}<div class="tool-locked">Только для хакеров</div>{% endif %}
+        </a>
+    </div>
+</div>
+
+<style>
+    .tool-card {
+        background: var(--surface);
+        border: 2px solid var(--border);
+        border-radius: 14px; padding: 24px;
+        text-decoration: none; color: var(--text-main);
+        transition: 0.25s; display: block;
+    }
+    .tool-card[data-role="{{ profile.role }}"] {
+        border-color: var(--accent);
+    }
+    .tool-card:not([data-role="{{ profile.role }}"]) {
+        opacity: 0.5;
+        pointer-events: none;
+    }
+    .tool-card[data-role="{{ profile.role }}"]:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 10px 30px rgba(108,92,231,0.25);
+    }
+    .tool-icon { font-size: 48px; margin-bottom: 12px; }
+    .tool-name { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+    .tool-desc { color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+    .tool-locked { color: var(--text-muted); font-size: 11px; margin-top: 8px; font-weight: 700; }
+</style>
+{% endblock %}

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Online Site Simulator{% endblock %}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/game/css/game.css">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    {% include 'game/_nav.html' %}
+
+    <main style="flex: 1; padding: 28px 0;">
+        {% block content %}{% endblock %}
+    </main>
+
+    <div class="toast" id="global-toast"></div>
+    <script>
+        function toast(msg) {
+            const t = document.getElementById('global-toast');
+            if (!t) return;
+            t.textContent = msg;
+            t.classList.add('active');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => t.classList.remove('active'), 2500);
+        }
+    </script>
+</body>
+</html>

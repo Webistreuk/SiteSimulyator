@@ -1,0 +1,158 @@
+{% extends 'game/base.html' %}
+{% block title %}Панель юриста{% endblock %}
+{% block extra_css %}
+<style>
+    .law-dashboard { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+    @media (max-width: 900px) { .law-dashboard { grid-template-columns: repeat(2, 1fr); } }
+    .widget { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+    .widget-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 8px; font-weight: 700; }
+    .widget-value { font-size: 28px; font-weight: 800; line-height: 1; }
+    .widget-value.green { color: #2ed573; }
+    .widget-value.blue { color: #74b9ff; }
+    .widget-value.red { color: #ff4757; }
+    .widget-sub { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+
+    .law-layout { display: grid; grid-template-columns: 1fr 380px; gap: 24px; }
+    @media (max-width: 1000px) { .law-layout { grid-template-columns: 1fr; } }
+
+    .case-table { width: 100%; border-collapse: collapse; }
+    .case-table th { text-align: left; padding: 10px 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-weight: 700; border-bottom: 1px solid var(--border); }
+    .case-table td { padding: 14px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 13px; }
+    .case-table tr:hover td { background: rgba(255,255,255,0.02); }
+    .case-link { color: var(--text-main); text-decoration: none; font-weight: 700; }
+    .case-link:hover { color: var(--accent); }
+
+    .status-badge { padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; }
+    .status-badge.open { background: rgba(108,92,231,0.15); color: #a29bfe; }
+    .status-badge.evidence { background: rgba(253,203,110,0.15); color: #fdcb6e; }
+    .status-badge.filed { background: rgba(116,185,255,0.15); color: #74b9ff; }
+    .status-badge.won { background: rgba(46,213,115,0.15); color: #2ed573; }
+    .status-badge.lost { background: rgba(255,71,87,0.15); color: #ff4757; }
+
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
+    .panel h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 16px; font-weight: 700; }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; font-weight: 700; }
+    .field select { width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text-main); border-radius: 8px; font-size: 13px; outline: none; }
+    .field select:focus { border-color: var(--accent); }
+
+    .deadline-card { background: rgba(253,203,110,0.08); border: 1px solid rgba(253,203,110,0.3); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+    .deadline-card .dl-title { font-size: 12px; font-weight: 700; color: #fdcb6e; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
+    .deadline-card .dl-date { font-size: 16px; font-weight: 800; }
+    .deadline-card .dl-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>⚖️ Панель юриста</h1>
+        <div class="subtitle">Управление делами, доказательствами и исками</div>
+    </div>
+
+    <div class="law-dashboard">
+        <div class="widget">
+            <div class="widget-label">Активные дела</div>
+            <div class="widget-value blue">{{ active_cases }}</div>
+            <div class="widget-sub">в работе</div>
+        </div>
+        <div class="widget">
+            <div class="widget-label">Выиграно</div>
+            <div class="widget-value green">{{ won_cases }}</div>
+            <div class="widget-sub">за всё время</div>
+        </div>
+        <div class="widget">
+            <div class="widget-label">Проиграно</div>
+            <div class="widget-value red">{{ lost_cases }}</div>
+            <div class="widget-sub">за всё время</div>
+        </div>
+        <div class="widget">
+            <div class="widget-label">Доход</div>
+            <div class="widget-value green">{{ total_fee }} ⛁</div>
+            <div class="widget-sub">с выигранных дел</div>
+        </div>
+    </div>
+
+    <div class="law-layout">
+        <div class="panel">
+            <h3>📋 Мои дела</h3>
+            {% if cases %}
+            <table class="case-table">
+                <thead>
+                    <tr>
+                        <th>Дело</th>
+                        <th>Клиент</th>
+                        <th>Статус</th>
+                        <th>Дедлайн</th>
+                        <th>Гонорар</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in cases %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'lawyer_case_detail' c.id %}" class="case-link">
+                                #{{ c.id }} · {{ c.original_design.title|truncatechars:24 }}
+                            </a>
+                        </td>
+                        <td>{{ c.original_design.author.display_name }}</td>
+                        <td><span class="status-badge {{ c.status }}">{{ c.get_status_display }}</span></td>
+                        <td>{{ c.deadline|date:"d.m.Y"|default:"—" }}</td>
+                        <td style="color:#2ed573;font-weight:700;">{{ c.fee }} ⛁</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="empty-state">
+                <div class="icon">⚖️</div>
+                <div style="font-weight:700;margin-bottom:6px;">Дел пока нет</div>
+                <div style="font-size:13px;">Создайте первое дело о краже дизайна справа</div>
+            </div>
+            {% endif %}
+        </div>
+
+        <div>
+            {% if upcoming_deadline %}
+            <div class="deadline-card">
+                <div class="dl-title">⏰ Ближайший дедлайн</div>
+                <div class="dl-date">{{ upcoming_deadline|date:"d.m.Y H:i" }}</div>
+                <div class="dl-sub">Дело #{{ upcoming_case.id }} · {{ upcoming_case.original_design.title|truncatechars:30 }}</div>
+            </div>
+            {% endif %}
+
+            <div class="panel">
+                <h3>➕ Новое дело</h3>
+                <form method="post" action="{% url 'lawyer_case_create' %}">
+                    {% csrf_token %}
+                    <div class="field">
+                        <label>Оригинальный дизайн</label>
+                        <select name="original_design" required>
+                            <option value="">— выбрать —</option>
+                            {% for d in all_designs %}
+                                <option value="{{ d.id }}">{{ d.title }} · {{ d.author.display_name }} · {{ d.price }} ⛁</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Украденный дизайн</label>
+                        <select name="stolen_design" required>
+                            <option value="">— выбрать —</option>
+                            {% for d in all_designs %}
+                                <option value="{{ d.id }}">{{ d.title }} · {{ d.author.display_name }} · {{ d.price }} ⛁</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-primary-lg" style="width:100%;justify-content:center;">
+                        Открыть дело
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

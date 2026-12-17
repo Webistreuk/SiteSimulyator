@@ -1,0 +1,238 @@
+{% extends 'game/base.html' %}
+{% block title %}{{ alliance.name }}{% endblock %}
+{% block extra_css %}
+<style>
+    .member-row {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 12px 0; border-bottom: 1px solid var(--border);
+    }
+    .member-row:last-child { border-bottom: none; }
+    .member-row .name { font-weight: 700; }
+    .member-row .role { font-size: 11px; padding: 3px 10px; border-radius: 999px; font-weight: 800; text-transform: uppercase; }
+    .member-row .role.leader { background: rgba(247,183,49,0.15); color: #f7b731; }
+    .member-row .role.member { background: rgba(108,92,231,0.15); color: #a29bfe; }
+
+    .war-card {
+        display: flex; align-items: center; gap: 12px;
+        background: rgba(255,71,87,0.08); border: 1px solid #ff4757;
+        border-radius: 12px; padding: 16px 20px; margin-bottom: 10px;
+        flex-wrap: wrap;
+    }
+    .war-card.finished {
+        background: rgba(255,255,255,0.03); border-color: var(--border);
+    }
+    .war-side { flex: 1; text-align: center; min-width: 120px; }
+    .war-side .name { font-weight: 800; font-size: 14px; }
+    .war-side .score { font-size: 22px; font-weight: 800; color: var(--accent); margin-top: 4px; }
+    .war-vs { font-size: 14px; font-weight: 800; color: #ff4757; }
+    .war-timer { font-size: 11px; color: var(--text-muted); }
+    .war-status-badge {
+        display: inline-block; padding: 3px 10px; border-radius: 999px;
+        font-size: 10px; font-weight: 800; text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    .war-status-badge.active { background: rgba(255,71,87,0.2); color: #ff4757; }
+    .war-status-badge.won_a, .war-status-badge.won_b { background: rgba(46,213,87,0.15); color: #2ed573; }
+    .war-status-badge.draw { background: rgba(164,176,190,0.15); color: #a4b0be; }
+
+    .war-declare-box {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 12px; padding: 16px 20px; margin-bottom: 20px;
+    }
+    .btn-war {
+        background: #ff4757; color: #fff; border: none;
+        padding: 10px 18px; border-radius: 8px; font-weight: 700;
+        font-size: 13px; cursor: pointer; font-family: inherit;
+    }
+    .btn-war:hover { background: #e03a4a; }
+    .war-block-reason {
+        font-size: 12px; color: var(--text-muted); font-style: italic;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <a href="{% url 'alliances_list' %}" style="color: var(--text-muted); text-decoration: none; font-size: 13px;">← Все альянсы</a>
+        <h1 style="margin-top: 8px;">⚔️ {{ alliance.name }} <span style="color: var(--accent); font-size: 18px;">{{ alliance.tag }}</span></h1>
+        {% if alliance.description %}
+        <div class="subtitle">{{ alliance.description }}</div>
+        {% endif %}
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px;">
+        <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px;">
+            <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">Информация</div>
+            <div style="font-size: 14px; line-height: 1.8;">
+                👑 Лидер: <b>{{ alliance.leader.display_name }}</b><br>
+                👥 Участников: <b>{{ members.count }} / {{ alliance.max_members }}</b><br>
+                📅 Создан: <b>{{ alliance.created_at|date:"d.m.Y" }}</b><br>
+                🏆 Рейтинг: <b style="color: var(--accent); font-size: 16px;">{{ alliance_rating }}</b>
+            </div>
+        </div>
+
+        <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px;">
+            <div style="font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">Действия</div>
+            {% if not is_member %}
+                {% if profile.alliances.exists %}
+                <div style="color: var(--text-muted); font-size: 13px;">Вы уже состоите в другом альянсе. Выйдите из него, чтобы вступить.</div>
+                {% elif members.count >= alliance.max_members %}
+                <div style="color: var(--danger); font-size: 13px; font-weight: 700;">Альянс заполнен</div>
+                {% else %}
+                <button onclick="joinAlliance()" class="btn-primary-lg">⚔️ Вступить</button>
+                {% endif %}
+            {% else %}
+                {% if is_leader %}
+                <button onclick="leaveAlliance()" class="btn-ghost-lg" style="color: var(--danger); border-color: var(--danger);">🗑 Распустить альянс</button>
+                <div style="color: var(--text-muted); font-size: 12px; margin-top: 8px;">Вы лидер — при выходе альянс будет распущен.</div>
+                {% else %}
+                <button onclick="leaveAlliance()" class="btn-ghost-lg" style="color: var(--danger); border-color: var(--danger);">🚪 Выйти из альянса</button>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Объявление войны -->
+    {% if can_declare_war %}
+    <div class="war-declare-box">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;">
+            <div>
+                <div style="font-weight: 700; font-size: 15px; margin-bottom: 4px;">⚔️ Объявить войну</div>
+                <div style="font-size: 13px; color: var(--text-muted);">
+                    Война длится 3 дня. Побеждает альянс, набравший больше трафика за это время. +5 репутации каждому победителю.
+                </div>
+            </div>
+            <button class="btn-war" onclick="declareWar()">⚔️ Объявить войну</button>
+        </div>
+    </div>
+    {% elif war_block_reason and my_alliance %}
+    <div class="war-declare-box">
+        <div class="war-block-reason">⚠️ {{ war_block_reason }}</div>
+    </div>
+    {% endif %}
+
+    <!-- Активные войны -->
+    {% if active_wars %}
+    <div style="margin-bottom: 24px;">
+        <h3 style="font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 12px; font-weight: 700;">🔥 Активные войны</h3>
+        {% for w in active_wars %}
+        <div class="war-card">
+            <div class="war-side">
+                <div class="name">
+                    {% if w.alliance_a.id == alliance.id %}⭐ {% endif %}{{ w.alliance_a.name }}
+                </div>
+                <div class="score">+{{ w.score_a }}</div>
+            </div>
+            <div class="war-vs">VS</div>
+            <div class="war-side">
+                <div class="name">
+                    {% if w.alliance_b.id == alliance.id %}⭐ {% endif %}{{ w.alliance_b.name }}
+                </div>
+                <div class="score">+{{ w.score_b }}</div>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 140px;">
+                <span class="war-status-badge active">Активна</span>
+                <div class="war-timer">до {{ w.ends_at|date:"d.m H:i" }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- История войн -->
+    {% if finished_wars %}
+    <div style="margin-bottom: 24px;">
+        <h3 style="font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 12px; font-weight: 700;">📜 История войн</h3>
+        {% for w in finished_wars %}
+        <div class="war-card finished">
+            <div class="war-side">
+                <div class="name">
+                    {% if w.status == 'won_a' %}🏆{% endif %} {{ w.alliance_a.name }}
+                </div>
+                <div class="score" style="color: {% if w.status == 'won_a' %}#2ed573{% else %}var(--text-muted){% endif %};">+{{ w.score_a }}</div>
+            </div>
+            <div class="war-vs">VS</div>
+            <div class="war-side">
+                <div class="name">
+                    {% if w.status == 'won_b' %}🏆{% endif %} {{ w.alliance_b.name }}
+                </div>
+                <div class="score" style="color: {% if w.status == 'won_b' %}#2ed573{% else %}var(--text-muted){% endif %};">+{{ w.score_b }}</div>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 140px;">
+                <span class="war-status-badge {{ w.status }}">{{ w.get_status_display }}</span>
+                <div class="war-timer">{{ w.ends_at|date:"d.m.Y" }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px;">
+        <h3 style="font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 16px; font-weight: 700;">Участники</h3>
+        {% for m in members %}
+        <div class="member-row">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px;">{{ m.profile.display_name|first|upper }}</div>
+                <div>
+                    <div class="name">{{ m.profile.display_name }}</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">В альянсе с {{ m.joined_at|date:"d.m.Y" }}</div>
+                </div>
+            </div>
+            <span class="role {{ m.role }}">{{ m.get_role_display }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+async function joinAlliance() {
+    const r = await fetch('/alliances/join/{{ alliance.id }}/', {
+        method: 'POST',
+        headers: {'X-CSRFToken': getCookie('csrftoken')},
+    });
+    const j = await r.json();
+    if (j.ok) location.reload();
+    else toast(j.error || 'Ошибка');
+}
+
+async function leaveAlliance() {
+    if (!confirm('Вы уверены?')) return;
+    const r = await fetch('/alliances/leave/{{ alliance.id }}/', {
+        method: 'POST',
+        headers: {'X-CSRFToken': getCookie('csrftoken')},
+    });
+    const j = await r.json();
+    if (j.ok) {
+        if (j.disbanded) toast('Альянс распущен');
+        window.location.href = '/alliances/';
+    } else {
+        toast(j.error || 'Ошибка');
+    }
+}
+
+async function declareWar() {
+    if (!confirm('Объявить войну альянсу «{{ alliance.name }}»? Война длится 3 дня.')) return;
+    try {
+        const r = await fetch('/alliances/{{ alliance.id }}/war/', {
+            method: 'POST',
+            headers: {'X-CSRFToken': getCookie('csrftoken')},
+        });
+        const j = await r.json();
+        if (j.ok) {
+            toast('⚔️ Война объявлена!');
+            setTimeout(() => location.reload(), 800);
+        } else {
+            toast(j.error || 'Ошибка');
+        }
+    } catch (e) {
+        toast('Ошибка сети: ' + e.message);
+    }
+}
+
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

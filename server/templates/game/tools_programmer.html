@@ -1,0 +1,95 @@
+{% extends 'game/base.html' %}
+{% block title %}Редактор кода{% endblock %}
+{% block extra_css %}
+<style>
+    .editor-layout {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+        height: calc(100vh - 260px); min-height: 520px; margin-top: 20px;
+    }
+    @media (max-width: 900px) { .editor-layout { grid-template-columns: 1fr; height: auto; } }
+    .code-pane { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .code-pane h3 { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 12px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); font-weight: 700; }
+    .code-area {
+        flex: 1; padding: 16px; background: #06070c; color: #e8ecf7; border: none;
+        font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 13px;
+        resize: none; outline: none; line-height: 1.55; min-height: 300px;
+    }
+    .preview-frame { flex: 1; border: none; background: #fff; width: 100%; min-height: 300px; }
+    .toolbar { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+    .toolbar .spacer { flex: 1; }
+    .toolbar .status { color: var(--text-muted); font-size: 13px; }
+    .btn-save-code { background: #2ed573; color: #062b16; border: none; padding: 12px 22px; border-radius: 10px; font-weight: 800; font-size: 14px; cursor: pointer; }
+    .btn-save-code:hover { background: #26b963; }
+    .btn-reset-code { background: transparent; color: var(--text-main); border: 1px solid var(--border); padding: 12px 22px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+    .site-url { color: var(--text-muted); font-size: 13px; }
+    .site-url a { color: var(--accent); text-decoration: none; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container" style="max-width: 1600px;">
+    <div class="page-head">
+        <h1>Редактор кода</h1>
+        <div class="subtitle">Верстайте сайт клиента. Разметка + стили + скрипты в одном файле.</div>
+    </div>
+
+    <form method="post" id="code-form">
+        {% csrf_token %}
+        <div class="editor-layout">
+            <div class="code-pane">
+                <h3>HTML · CSS · JS</h3>
+                <textarea name="full_html" id="code-input" class="code-area" spellcheck="false"
+placeholder="<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body { font-family: sans-serif; padding: 40px; }
+  </style>
+</head>
+<body>
+  <h1>Привет, мир!</h1>
+  <p>Это сайт, свёрстанный в редакторе.</p>
+</body>
+</html>">{{ site.full_html }}</textarea>
+            </div>
+            <div class="code-pane">
+                <h3>Живое превью</h3>
+                <iframe id="preview" class="preview-frame" sandbox="allow-scripts allow-modals"></iframe>
+            </div>
+        </div>
+
+        <div class="toolbar">
+            <button type="submit" class="btn-save-code">Сохранить</button>
+            <button type="button" class="btn-reset-code" onclick="if (confirm('Сбросить всё к заготовке?')) { document.getElementById('code-input').value = '<h1>Привет</h1>'; updatePreview(); }">Сбросить</button>
+            <div class="spacer"></div>
+            <div class="site-url">
+                Предпросмотр: <a href="{% url 'player_site_page' profile.id %}" target="_blank">/site/{{ profile.id }}/</a>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+    const code = document.getElementById('code-input');
+    const preview = document.getElementById('preview');
+
+    function updatePreview() {
+        const html = code.value || '<html><body style="font-family:sans-serif;padding:40px;color:#888;"><h1>Пустой сайт</h1><p>Начните вводить код слева — здесь появится результат.</p></body></html>';
+        preview.srcdoc = html;
+    }
+
+    let debounceTimer = null;
+    code.addEventListener('input', () => {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(updatePreview, 300);
+    });
+
+    updatePreview();
+
+    document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+            e.preventDefault();
+            document.getElementById('code-form').submit();
+        }
+    });
+</script>
+{% endblock %}

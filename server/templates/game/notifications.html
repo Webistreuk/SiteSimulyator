@@ -1,0 +1,115 @@
+{% extends "game/base.html" %}
+{% block title %}Уведомления{% endblock %}
+{% block extra_css %}
+<style>
+    .notif-list { display: flex; flex-direction: column; gap: 10px; }
+    .notif-item {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 12px; padding: 16px 18px;
+        display: flex; gap: 14px; align-items: flex-start;
+        transition: 0.2s;
+    }
+    .notif-item:hover { border-color: var(--accent); }
+    .notif-item.unread { border-left: 3px solid var(--accent); background: rgba(108,92,231,0.06); }
+    .notif-icon {
+        font-size: 22px; flex-shrink: 0;
+        width: 40px; height: 40px; border-radius: 10px;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(108,92,231,0.15);
+    }
+    .notif-body { flex: 1; }
+    .notif-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+    .notif-text { color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+    .notif-time { color: var(--text-muted); font-size: 11px; margin-top: 6px; }
+    .notif-actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+    .notif-link {
+        color: var(--accent); text-decoration: none;
+        font-size: 12px; font-weight: 700;
+        padding: 6px 12px; border: 1px solid var(--accent);
+        border-radius: 8px; white-space: nowrap;
+    }
+    .notif-link:hover { background: var(--accent); color: #fff; }
+    .notif-mark {
+        background: transparent; border: none; color: var(--text-muted);
+        cursor: pointer; font-size: 16px; padding: 4px;
+    }
+    .notif-mark:hover { color: var(--accent); }
+    .empty-notif {
+        text-align: center; padding: 60px 20px; color: var(--text-muted);
+    }
+    .empty-notif .icon { font-size: 56px; opacity: 0.3; margin-bottom: 12px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+        <div>
+            <h1 style="font-size: 26px; font-weight: 800;">🔔 Уведомления</h1>
+            <div style="color: var(--text-muted); font-size: 14px; margin-top: 4px;">
+                Ваши события в мире OSA
+            </div>
+        </div>
+        {% if profile.unread_count %}
+        <button class="btn-ghost-lg" onclick="markAllRead()">Отметить все прочитанными</button>
+        {% endif %}
+    </div>
+
+    {% if notifications %}
+    <div class="notif-list">
+        {% for n in notifications %}
+        <div class="notif-item {% if not n.is_read %}unread{% endif %}">
+            <div class="notif-icon">
+                {% if n.kind == 'hack' %}🕶️
+                {% elif n.kind == 'sale' %}💰
+                {% elif n.kind == 'purchase' %}🛒
+                {% elif n.kind == 'law' %}⚖️
+                {% else %}📢{% endif %}
+            </div>
+            <div class="notif-body">
+                <div class="notif-title">{{ n.title }}</div>
+                {% if n.body %}<div class="notif-text">{{ n.body }}</div>{% endif %}
+                <div class="notif-time">{{ n.created_at|date:"d.m.Y H:i" }}</div>
+            </div>
+            <div class="notif-actions">
+                {% if n.link %}<a href="{{ n.link }}" class="notif-link">Открыть</a>{% endif %}
+                {% if not n.is_read %}
+                <button class="notif-mark" onclick="markOne({{ n.id }})" title="Прочитано">✓</button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-notif">
+        <div class="icon">📭</div>
+        <div>Уведомлений пока нет</div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+async function markAllRead() {
+    await fetch('/api/notifications/read-all/', {
+        method: 'POST',
+        headers: {'X-CSRFToken': getCookie('csrftoken')},
+        credentials: 'same-origin',
+    });
+    location.reload();
+}
+
+async function markOne(id) {
+    await fetch(`/api/notifications/read/${id}/`, {
+        method: 'POST',
+        headers: {'X-CSRFToken': getCookie('csrftoken')},
+        credentials: 'same-origin',
+    });
+    location.reload();
+}
+
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

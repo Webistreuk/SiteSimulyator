@@ -1,0 +1,84 @@
+{% extends "game/base.html" %}
+{% block title %}Достижения{% endblock %}
+{% block extra_css %}
+<style>
+    .overview { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 24px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+    .overview .num { font-size: 42px; font-weight: 800; color: var(--accent); line-height: 1; }
+    .overview .lbl { color: var(--text-muted); font-size: 14px; }
+    .overview .bar { flex: 1; min-width: 200px; height: 10px; background: var(--bg); border-radius: 5px; overflow: hidden; }
+    .overview .bar > div { height: 100%; background: linear-gradient(90deg, #6c5ce7, #2ed573); transition: width 0.3s; }
+    .overview .pct { font-size: 22px; font-weight: 800; color: #2ed573; }
+
+    .ach-section-title { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin: 24px 0 12px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .ach-section-title .cnt { background: rgba(255,255,255,0.08); padding: 1px 8px; border-radius: 999px; font-size: 11px; color: var(--text-main); }
+
+    .ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+    .ach-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; gap: 12px; align-items: flex-start; transition: 0.2s; }
+    .ach-card.earned { border-color: #2ed573; background: rgba(46,213,87,0.05); }
+    .ach-card.locked { opacity: 0.75; }
+    .ach-card.locked .ach-icon { filter: grayscale(1); opacity: 0.4; }
+    .ach-icon { font-size: 32px; line-height: 1; flex-shrink: 0; }
+    .ach-body { flex: 1; min-width: 0; }
+    .ach-name { font-weight: 800; font-size: 14px; margin-bottom: 4px; }
+    .ach-desc { color: var(--text-muted); font-size: 12px; line-height: 1.5; margin-bottom: 10px; }
+    .ach-progress { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-bottom: 6px; }
+    .ach-progress > div { height: 100%; background: linear-gradient(90deg, #6c5ce7, #4f8dff); transition: width 0.3s; }
+    .ach-card.earned .ach-progress > div { background: #2ed573; }
+    .ach-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); }
+    .ach-card.earned .ach-meta { color: #2ed573; font-weight: 700; }
+    .ach-rewards { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>🏆 Достижения</h1>
+        <div class="subtitle">Открывайте ачивки, получайте награды</div>
+    </div>
+
+    <div class="overview">
+        <div>
+            <div class="num">{{ earned_count }} / {{ total }}</div>
+            <div class="lbl">Получено достижений</div>
+        </div>
+        <div class="bar"><div style="width: {{ completion_pct }}%;"></div></div>
+        <div class="pct">{{ completion_pct }}%</div>
+    </div>
+
+    {% for cat, rows in rows_by_cat.items %}
+    <div class="ach-section-title">
+        {{ cat }}
+        <span class="cnt">{{ rows|length }}</span>
+    </div>
+    <div class="ach-grid">
+        {% for r in rows %}
+        <div class="ach-card {% if r.earned %}earned{% else %}locked{% endif %}">
+            <div class="ach-icon">{{ r.achievement.icon }}</div>
+            <div class="ach-body">
+                <div class="ach-name">{{ r.achievement.name }}</div>
+                <div class="ach-desc">{{ r.achievement.description }}</div>
+                <div class="ach-progress"><div style="width: {{ r.progress_pct }}%;"></div></div>
+                <div class="ach-meta">
+                    {% if r.earned %}
+                    <span>✅ Получено {{ r.row.earned_at|date:"d.m.Y" }}</span>
+                    {% else %}
+                    <span>{{ r.progress_cur }} / {{ r.progress_tgt }}</span>
+                    <span>{{ r.progress_pct }}%</span>
+                    {% endif %}
+                </div>
+                {% if not r.earned %}
+                <div class="ach-rewards">Награда: +{{ r.achievement.xp_reward }} XP{% if r.achievement.coins_reward %} · +{{ r.achievement.coins_reward }} 💰{% endif %}</div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% empty %}
+    <div style="text-align: center; padding: 60px 20px; color: var(--text-muted);">
+        <div style="font-size: 56px; opacity: 0.3; margin-bottom: 12px;">🏆</div>
+        <div>Достижения не настроены. Запустите <code style="background: var(--bg); padding: 2px 8px; border-radius: 4px;">python manage.py seed_achievements</code></div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

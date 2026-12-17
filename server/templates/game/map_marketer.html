@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Карта Маркетолога | Online Site Simulator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #0d0a08; --panel: #1a1410; --accent: #f7b731; --accent2: #2ed573; --text: #fef5e7; --border: #3a2e22; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        .header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 0; z-index: 10; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .logo { font-size: 18px; font-weight: 800; color: var(--accent); text-decoration: none; }
+        .nav-links { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+        .nav-links a { color: var(--text); text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; border: 1px solid transparent; transition: 0.2s; }
+        .nav-links a:hover { background: rgba(255,255,255,0.06); color: var(--accent); }
+        .nav-links a.active { background: rgba(247,183,49,0.15); color: var(--accent); border-color: var(--accent); }
+        .nav-links .coins { color: #fdcb6e; font-weight: 700; font-size: 13px; padding: 0 8px; }
+        #map-wrapper { flex: 1; position: relative; overflow: hidden; cursor: grab; background: linear-gradient(180deg, #2a1e14 0%, #0d0a08 100%); }
+        #map-wrapper:active { cursor: grabbing; }
+        canvas { display: block; width: 100%; height: 100%; }
+        .overlay-hint { position: absolute; bottom: 20px; left: 20px; background: rgba(26,20,16,0.85); color: #d4b896; padding: 10px 16px; border-radius: 8px; font-size: 13px; border: 1px solid var(--border); pointer-events: none; }
+        .toast { position: absolute; top: 20px; left: 50%; transform: translate(-50%, -30px); background: #2a1e14; border: 1px solid var(--border); color: #fff; padding: 12px 22px; border-radius: 10px; font-size: 14px; opacity: 0; transition: 0.3s; pointer-events: none; z-index: 20; }
+        .toast.active { opacity: 1; transform: translate(-50%, 0); }
+        .traffic-panel { position: absolute; top: 20px; right: 20px; background: rgba(26,20,16,0.92); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 220px; font-size: 12px; z-index: 15; backdrop-filter: blur(6px); }
+        .traffic-panel h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #d4b896; margin-bottom: 10px; }
+        .traffic-panel .big { font-size: 32px; font-weight: 800; color: var(--accent2); line-height: 1; margin-bottom: 8px; }
+        .traffic-panel .sub { color: #d4b896; font-size: 11px; margin-bottom: 10px; }
+        .traffic-panel .row { display: flex; justify-content: space-between; padding: 3px 0; color: #d4b896; }
+        .traffic-panel .row b { color: var(--text); }
+        .trend-up { color: var(--accent2); font-weight: 700; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <a href="/map/" class="logo">OSA · MARKET</a>
+            <nav class="nav-links">
+                <a href="{% url 'map_page' %}" class="active">🗺 Карта</a>
+                <a href="{% url 'servers_list' %}">🖥 Серверы</a>
+                <a href="{% url 'market' %}">🛒 Рынок</a>
+                <a href="{% url 'works' %}">📁 Работы</a>
+                <a href="{% url 'tools_home' %}">🖥 Программы</a>
+                <a href="{% url 'notifications_list' %}">🔔{% if current_player.unread_count %}<span style="background:#ff4757;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;margin-left:4px;">{{ current_player.unread_count }}</span>{% endif %}</a>
+                <span class="coins">💰 {{ current_player.coins }}</span>
+                <form method="post" action="{% url 'logout' %}" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" style="background:transparent;color:#d4b896;border:1px solid var(--border);padding:6px 12px;border-radius:6px;font-weight:600;font-size:12px;cursor:pointer;font-family:inherit;">Выйти</button>
+                </form>
+            </nav>
+        </div>
+    </header>
+
+    <div id="map-wrapper">
+        <canvas id="mkt-canvas"></canvas>
+        <div class="overlay-hint">📊 ЛКМ — двигать · колесо — зум · клик по зданию — открыть сайт</div>
+        <div class="toast" id="toast"></div>
+
+        <div class="traffic-panel">
+            <h3>📈 Рыночный пульс</h3>
+            <div class="big">{{ current_player.site.traffic|default:0 }}</div>
+            <div class="sub">трафик моего сайта</div>
+            <div class="row"><span>Уровень:</span><b>{{ current_player.site.level|default:1 }}</b></div>
+            <div class="row"><span>Репутация:</span><b>{{ current_player.reputation }}</b></div>
+            <div class="row"><span>Кампаний:</span><b>{{ current_player.campaigns.count }}</b></div>
+        </div>
+
+        {% if income_earned > 0 %}
+        <div style="position:absolute;bottom:20px;right:20px;background:rgba(46,213,115,0.15);border:1px solid #2ed573;color:#2ed573;padding:10px 16px;border-radius:8px;font-size:13px;font-weight:700;z-index:15;">
+            💰 +{{ income_earned }} монет (пассивный доход)
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        const playersData = [
+            {% for district, players in districts.items %}
+                {% for p in players %}
+                    {
+                        id: {{ p.id }},
+                        name: "{{ p.display_name|escapejs }}",
+                        cell: {{ p.cell_index }},
+                        level: {{ p.building_level|default:2 }},
+                        isMe: {% if p.id == current_player.id %}true{% else %}false{% endif %}
+                    },
+                {% endfor %}
+            {% endfor %}
+        ];
+        const MY_DISTRICT = {{ current_player.district_index|default:0 }};
+    </script>
+
+    <script>
+    window.addEventListener('load', () => {
+        const canvas = document.getElementById('mkt-canvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('map-wrapper');
+        const toastEl = document.getElementById('toast');
+
+        const dpr = window.devicePixelRatio || 1;
+        const rect = wrapper.getBoundingClientRect();
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        canvas.style.width = rect.width + 'px';
+        canvas.style.height = rect.height + 'px';
+
+        const W = rect.width;
+        const H = rect.height;
+
+        let cameraX = W / 2;
+        let cameraY = H / 2;
+        let zoom = 1;
+
+        const TILE_W = 90;
+        const TILE_H = 45;
+        const GRID = 20;
+
+        function makeRandom(seed) {
+            let s = seed % 2147483647;
+            if (s <= 0) s += 2147483646;
+            return function() {
+                s = (s * 16807) % 2147483647;
+                return (s - 1) / 2147483646;
+            };
+        }
+        const rand = makeRandom(MY_DISTRICT * 9973 + 42);
+
+        function iso(x, y) {
+            return { x: (x - y) * (TILE_W / 2), y: (x + y) * (TILE_H / 2) };
+        }
+
+        function playerSlot(cellIndex) {
+            const col = cellIndex % 5;
+            const row = Math.floor(cellIndex / 5);
+            return { x: 1 + col * 4, y: 1 + row * 4 };
+        }
+
+        function cellToPos(cell) {
+            return playerSlot(cell % 25);
+        }
+
+        function drawTile(x, y) {
+            const p = iso(x, y);
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x + TILE_W / 2, p.y + TILE_H / 2);
+            ctx.lineTo(p.x, p.y + TILE_H);
+            ctx.lineTo(p.x - TILE_W / 2, p.y + TILE_H / 2);
+            ctx.closePath();
+            const shade = 0.05 + rand() * 0.03;
+            ctx.fillStyle = `rgba(80, 60, 40, ${shade})`;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(180, 140, 90, 0.15)';
+            ctx.lineWidth = 0.5;
+            ctx.stroke();
+        }
+
+        function drawGridBg() {
+            for (let x = 0; x < GRID; x++) {
+                for (let y = 0; y < GRID; y++) {
+                    drawTile(x, y);
+                }
+            }
+        }
+
+        function drawBuilding(gx, gy, level, isMe, name, id) {
+            const lvl = Math.max(1, Math.min(9, level || 1));
+            const center = iso(gx + 1, gy + 1);
+            const baseY = center.y + TILE_H / 2;
+            const w = 56;
+            const h = 32 + lvl * 16;
+            const depth = 20;
+
+            // Тень
+            ctx.beginPath();
+            ctx.ellipse(center.x, baseY, w * 0.6, 14, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.fill();
+
+            // Левая грань
+            const leftColor = isMe ? '#8a5a20' : '#3a2818';
+            const rightColor = isMe ? '#c98830' : '#2a1c10';
+            const topColor = isMe ? '#f7b731' : '#5a4020';
+
+            ctx.beginPath();
+            ctx.moveTo(center.x - w / 2, baseY - h);
+            ctx.lineTo(center.x, baseY - h + 20);
+            ctx.lineTo(center.x, baseY);
+            ctx.lineTo(center.x - w / 2, baseY - 20);
+            ctx.closePath();
+            ctx.fillStyle = leftColor;
+            ctx.fill();
+            ctx.strokeStyle = isMe ? '#f7b731' : 'rgba(0,0,0,0.3)';
+            ctx.lineWidth = isMe ? 1.5 : 0.5;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(center.x + w / 2, baseY - h);
+            ctx.lineTo(center.x, baseY - h + 20);
+            ctx.lineTo(center.x, baseY);
+            ctx.lineTo(center.x + w / 2, baseY - 20);
+            ctx.closePath();
+            ctx.fillStyle = rightColor;
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(center.x - w / 2, baseY - h);
+            ctx.lineTo(center.x, baseY - h - 20);
+            ctx.lineTo(center.x + w / 2, baseY - h);
+            ctx.lineTo(center.x, baseY - h + 20);
+            ctx.closePath();
+            ctx.fillStyle = topColor;
+            ctx.fill();
+            ctx.stroke();
+
+            // Окна с тёплым светом (жёлтые)
+            for (let i = 0; i < lvl; i++) {
+                const wy = baseY - h + 14 + i * 14;
+                ctx.fillStyle = 'rgba(255, 220, 120, 0.85)';
+                ctx.fillRect(center.x - w / 4, wy, 5, 6);
+                ctx.fillRect(center.x + w / 4 - 5, wy, 5, 6);
+            }
+
+            // Стрелка роста (если не me — зелёная стрелка вверх)
+            if (!isMe) {
+                const arrowY = baseY - h - 30;
+                ctx.fillStyle = '#2ed573';
+                ctx.beginPath();
+                ctx.moveTo(center.x, arrowY - 8);
+                ctx.lineTo(center.x + 6, arrowY);
+                ctx.lineTo(center.x - 6, arrowY);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Свечение для меня
+            if (isMe) {
+                ctx.save();
+                const glow = ctx.createRadialGradient(center.x, baseY - h / 2, 4, center.x, baseY - h / 2, h + 50);
+                glow.addColorStop(0, 'rgba(247, 183, 49, 0.5)');
+                glow.addColorStop(0.6, 'rgba(247, 183, 49, 0.15)');
+                glow.addColorStop(1, 'rgba(247, 183, 49, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(center.x, baseY - h / 2, h + 50, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Ник
+            ctx.font = 'bold 12px Inter';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const textW = ctx.measureText(name).width;
+            const boxW = textW + 16;
+            const boxH = 20;
+            const bx = center.x - boxW / 2;
+            const by = baseY - h - depth - 30;
+            ctx.fillStyle = isMe ? 'rgba(40, 25, 15, 0.95)' : 'rgba(26, 20, 16, 0.75)';
+            if (ctx.roundRect) {
+                ctx.beginPath();
+                ctx.roundRect(bx, by, boxW, boxH, 6);
+                ctx.fill();
+            } else {
+                ctx.fillRect(bx, by, boxW, boxH);
+            }
+            ctx.strokeStyle = isMe ? '#f7b731' : 'rgba(247,183,49,0.3)';
+            ctx.lineWidth = isMe ? 1.5 : 1;
+            if (ctx.roundRect) {
+                ctx.beginPath();
+                ctx.roundRect(bx, by, boxW, boxH, 6);
+                ctx.stroke();
+            }
+            ctx.fillStyle = isMe ? '#f7b731' : '#fef5e7';
+            ctx.fillText(name, center.x, by + boxH / 2 + 1);
+
+            screenBuildings.push({
+                id, name,
+                screenX: center.x * zoom + cameraX,
+                screenY: baseY * zoom + cameraY,
+                topY: (baseY - h - depth - 20) * zoom + cameraY,
+                bottomY: baseY * zoom + cameraY,
+                halfWidth: (w / 2) * zoom,
+            });
+        }
+
+        // ===== График роста на фоне =====
+        function drawChartBackground() {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(46, 213, 115, 0.15)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            const points = 30;
+            for (let i = 0; i <= points; i++) {
+                const t = i / points;
+                const x = -GRID * TILE_W / 2 + t * GRID * TILE_W;
+                const y = GRID * TILE_H / 2 - t * GRID * TILE_H * 0.4 - Math.sin(t * Math.PI * 3) * 40;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // Стрелка в конце
+            const endX = GRID * TILE_W / 2;
+            const endY = GRID * TILE_H / 2 - GRID * TILE_H * 0.4;
+            ctx.fillStyle = 'rgba(46, 213, 115, 0.35)';
+            ctx.beginPath();
+            ctx.moveTo(endX + 15, endY - 10);
+            ctx.lineTo(endX, endY - 20);
+            ctx.lineTo(endX, endY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        const screenBuildings = [];
+
+        function draw() {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, W, H);
+
+            const grad = ctx.createLinearGradient(0, 0, 0, H);
+            grad.addColorStop(0, '#2a1e14');
+            grad.addColorStop(1, '#0d0a08');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.save();
+            ctx.translate(cameraX, cameraY);
+            ctx.scale(zoom, zoom);
+
+            drawGridBg();
+            drawChartBackground();
+
+            const allItems = [];
+            playersData.forEach(p => {
+                const g = cellToPos(p.cell);
+                const depth = g.x + 1 + g.y + 1;
+                allItems.push({ depth, item: p, gridPos: g });
+            });
+            allItems.sort((a, b) => a.depth - b.depth);
+
+            screenBuildings.length = 0;
+            for (const it of allItems) {
+                drawBuilding(it.gridPos.x, it.gridPos.y, it.item.level, it.item.isMe, it.item.name, it.item.id);
+            }
+
+            ctx.restore();
+        }
+
+        function animate() {
+            draw();
+            requestAnimationFrame(animate);
+        }
+
+        const me = playersData.find(p => p.isMe);
+        if (me) {
+            const g = cellToPos(me.cell);
+            const p = iso(g.x + 1, g.y + 1);
+            cameraX = W / 2 - p.x;
+            cameraY = H / 2 - p.y;
+        }
+
+        let isDragging = false, moved = false, lastX = 0, lastY = 0;
+        wrapper.addEventListener('mousedown', (e) => { isDragging = true; moved = false; lastX = e.clientX; lastY = e.clientY; });
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - lastX, dy = e.clientY - lastY;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+            cameraX += dx; cameraY += dy;
+            lastX = e.clientX; lastY = e.clientY;
+        });
+        window.addEventListener('mouseup', () => { isDragging = false; });
+
+        wrapper.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            zoom += e.deltaY * -0.001;
+            zoom = Math.min(Math.max(0.5, zoom), 2.5);
+        }, { passive: false });
+
+        canvas.addEventListener('click', (e) => {
+            if (moved) return;
+            const r = canvas.getBoundingClientRect();
+            const clickX = e.clientX - r.left;
+            const clickY = e.clientY - r.top;
+            for (const b of screenBuildings) {
+                if (clickX >= b.screenX - b.halfWidth && clickX <= b.screenX + b.halfWidth &&
+                    clickY >= b.topY && clickY <= b.bottomY) {
+                    window.location.href = `/site/${b.id}/`;
+                    return;
+                }
+            }
+        });
+
+        animate();
+    });
+    </script>
+</body>
+</html>

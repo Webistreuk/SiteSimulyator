@@ -1,0 +1,176 @@
+{% extends "game/base.html" %}
+{% block title %}Логи взломов{% endblock %}
+{% block extra_css %}
+<style>
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .stat-card .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 4px; }
+    .stat-card .val { font-size: 22px; font-weight: 800; }
+    .stat-card .val.green { color: #2ed573; }
+    .stat-card .val.red { color: #ff4757; }
+    .stat-card .val.blue { color: #74b9ff; }
+    .stat-card .icon { font-size: 20px; opacity: 0.5; margin-bottom: 4px; }
+
+    .layout { display: grid; grid-template-columns: 1fr 280px; gap: 24px; }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+
+    .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+    .filter-bar a { padding: 8px 14px; border-radius: 8px; background: transparent; border: 1px solid var(--border); color: var(--text-muted); font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; text-decoration: none; }
+    .filter-bar a:hover { color: var(--text-main); }
+    .filter-bar a.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .log-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; transition: 0.2s; }
+    .log-item:hover { border-color: var(--accent); }
+    .log-item.success { border-left: 3px solid #2ed573; }
+    .log-item.fail { border-left: 3px solid #ff4757; }
+    .log-icon { font-size: 22px; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .log-item.success .log-icon { background: rgba(46,213,115,0.15); }
+    .log-item.fail .log-icon { background: rgba(255,71,87,0.15); }
+    .log-info { flex: 1; min-width: 200px; }
+    .log-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+    .log-meta { color: var(--text-muted); font-size: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .log-actions { display: flex; gap: 6px; align-items: center; }
+    .log-actions a, .log-actions button { padding: 6px 12px; font-size: 12px; font-weight: 700; border-radius: 8px; text-decoration: none; cursor: pointer; font-family: inherit; border: 1px solid var(--border); background: transparent; color: var(--text-main); transition: 0.2s; }
+    .log-actions a:hover, .log-actions button:hover { background: rgba(255,255,255,0.05); }
+    .log-actions .danger { color: #ff4757; border-color: #ff4757; }
+    .log-actions .danger:hover { background: rgba(255,71,87,0.1); }
+
+    .empty { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .empty .icon { font-size: 56px; opacity: 0.3; margin-bottom: 12px; }
+
+    .sidebar-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .sidebar-panel h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 12px; font-weight: 700; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; gap: 8px; }
+    .top-row:last-child { border-bottom: none; }
+    .top-row .rank { font-weight: 800; color: #fdcb6e; width: 24px; }
+    .top-row .name { flex: 1; font-weight: 600; }
+    .top-row .cnt { font-weight: 800; color: #2ed573; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>🕶️ Логи взломов</h1>
+        <div class="subtitle">Все попытки взломов, где вы — хакер или цель</div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="icon">🎯</div>
+            <div class="lbl">Мои попытки</div>
+            <div class="val">{{ stats.my_total }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">✅</div>
+            <div class="lbl">Успешных</div>
+            <div class="val green">{{ stats.my_success }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">❌</div>
+            <div class="lbl">Провалено</div>
+            <div class="val red">{{ stats.my_fail }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">📊</div>
+            <div class="lbl">Винрейт</div>
+            <div class="val blue">{{ stats.my_rate }}%</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">⚔️</div>
+            <div class="lbl">Атак на меня</div>
+            <div class="val">{{ stats.attacks_on_me }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="icon">⚠️</div>
+            <div class="lbl">Успешных против меня</div>
+            <div class="val red">{{ stats.successful_attacks_on_me }}</div>
+        </div>
+    </div>
+
+    <div class="layout">
+        <main>
+            <div class="filter-bar">
+                <a href="?" class="{% if filter_type == 'all' %}active{% endif %}">Все</a>
+                <a href="?filter=mine" class="{% if filter_type == 'mine' %}active{% endif %}">🎯 Мои атаки</a>
+                <a href="?filter=targeted" class="{% if filter_type == 'targeted' %}active{% endif %}">🛡 На меня</a>
+                <a href="?filter=success" class="{% if filter_type == 'success' %}active{% endif %}">✅ Успешные</a>
+                <a href="?filter=failed" class="{% if filter_type == 'failed' %}active{% endif %}">❌ Провалы</a>
+            </div>
+
+            {% for l in logs %}
+            <div class="log-item {% if l.success %}success{% else %}fail{% endif %}">
+                <div class="log-icon">{% if l.success %}✅{% else %}❌{% endif %}</div>
+                <div class="log-info">
+                    <div class="log-title">
+                        {% if l.hacker_id == profile.id %}
+                        Вы пытались взломать сайт «{{ l.target_site.title }}»
+                        {% else %}
+                        {{ l.hacker.display_name }} пытался взломать ваш сайт «{{ l.target_site.title }}»
+                        {% endif %}
+                    </div>
+                    <div class="log-meta">
+                        <span>Шанс: <b>{{ l.chance|floatformat:2 }}</b></span>
+                        {% if l.success %}
+                        <span style="color: #2ed573;">Награда: {{ l.reward }} 💰</span>
+                        {% else %}
+                        <span style="color: #ff4757;">Штраф: {{ l.penalty }} 💰</span>
+                        {% endif %}
+                        <span>{{ l.created_at|date:"d.m.Y H:i" }}</span>
+                    </div>
+                </div>
+                <div class="log-actions">
+                    {% if l.target_site.player_id == profile.id and l.success %}
+                    <button class="danger" onclick="counterAttack({{ l.id }})">⚔️ Контратака</button>
+                    {% endif %}
+                    <a href="{% url 'player_site_page_id' l.target_site.player.id l.target_site.id %}">👁 Сайт</a>
+                </div>
+            </div>
+            {% empty %}
+            <div class="empty">
+                <div class="icon">🕶️</div>
+                <div>{% if filter_type == 'all' %}Логов взломов пока нет{% else %}Нет записей этого типа{% endif %}</div>
+            </div>
+            {% endfor %}
+        </main>
+
+        <aside>
+            <div class="sidebar-panel">
+                <h3>🏆 Топ хакеров</h3>
+                {% for h in top_hackers %}
+                <div class="top-row">
+                    <div class="rank">{{ forloop.counter }}</div>
+                    <div class="name">{{ h.display_name }}</div>
+                    <div class="cnt">{{ h.hack_count }}</div>
+                </div>
+                {% empty %}
+                <div style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 12px 0;">Взломов ещё не было</div>
+                {% endfor %}
+            </div>
+
+            <div class="sidebar-panel">
+                <h3>💡 Как это работает</h3>
+                <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6;">
+                    Шанс успеха = 60% + репутация×2% − защита×0.5% + перк точности. Если провал — платите штраф заказчику и теряете репутацию.<br><br>
+                    Успешный взлом делает сайт жертвы уязвимым на 6 часов (защита −50%).
+                </div>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<script>
+function counterAttack(logId) {
+    if (!confirm('Заказать обратный взлом хакера? Стоимость 200 монет.')) return;
+    fetch(`/hack/logs/${logId}/counter/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}})
+        .then(r => r.json()).then(j => {
+            if (j.ok) { toast('Заказ на контратаку создан!'); setTimeout(() => location.reload(), 600); }
+            else toast(j.error || 'Ошибка');
+        });
+}
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

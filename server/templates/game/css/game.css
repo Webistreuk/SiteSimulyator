@@ -1,0 +1,61 @@
+/* ============ БАЗОВЫЕ ПЕРЕМЕННЫЕ ============ */
+:root {
+  --bg: #0a0b10;
+  --surface: #141722;
+  --surface-hover: #1c2133;
+  --accent: #6c5ce7;
+  --accent-hover: #8174f0;
+  --accent-soft: rgba(108,92,231,.15);
+  --text-main: #f1f2f6;
+  --text-muted: #a4b0be;
+  --border: #2f3542;
+  --danger: #ff4757;
+  --success: #2ed573;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--bg);
+  color: var(--text-main);
+  line-height: 1.6;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.container { max-width: 1200px; margin: 0 auto; padding: 0 20px; width: 100%; }
+.btn-primary-lg {
+  background: var(--accent); color: #fff; border: none;
+  padding: 12px 22px; border-radius: 10px; font-weight: 700;
+  font-size: 14px; cursor: pointer; text-decoration: none;
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: inherit; transition: 0.2s;
+}
+.btn-primary-lg:hover { background: var(--accent-hover); }
+.btn-ghost-lg {
+  background: transparent; color: var(--text-main);
+  border: 1px solid var(--border); padding: 12px 22px;
+  border-radius: 10px; font-weight: 700; font-size: 14px;
+  cursor: pointer; text-decoration: none; display: inline-flex;
+  align-items: center; gap: 8px; font-family: inherit; transition: 0.2s;
+}
+.btn-ghost-lg:hover { background: rgba(255,255,255,0.05); }
+input, select, textarea { font-family: inherit; }
+.page-head { margin-bottom: 24px; }
+.page-head h1 { font-size: 26px; font-weight: 800; margin-bottom: 6px; }
+.page-head .subtitle { color: var(--text-muted); font-size: 14px; }
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+  background: #1e1e2e; border: 1px solid var(--border);
+  color: #fff; padding: 12px 22px; border-radius: 10px;
+  font-size: 14px; z-index: 9999;
+  opacity: 0; transition: 0.3s; pointer-events: none;
+}
+.toast.active { opacity: 1; }
+
+/* ============ КАРТОЧКИ / ПАНЕЛИ, которые часто используются ============ */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+}

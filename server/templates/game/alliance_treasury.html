@@ -1,0 +1,96 @@
+{% extends "game/base.html" %}
+{% block title %}Казна · {{ alliance.name }}{% endblock %}
+{% block extra_css %}
+<style>
+    .tre-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+    @media (max-width: 900px) { .tre-grid { grid-template-columns: 1fr; } }
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; }
+    .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); margin-bottom: 16px; font-weight: 700; }
+    .tre-balance { font-size: 42px; font-weight: 800; color: #fdcb6e; margin-bottom: 8px; }
+    .tre-meta { color: var(--text-muted); font-size: 13px; margin-bottom: 12px; }
+    .form-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .form-row input { flex: 1; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text-main); font-family: inherit; font-size: 14px; }
+    .log-row { display: flex; justify-content: space-between; padding: 8px 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; font-size: 13px; }
+    .log-row .amt { font-weight: 800; }
+    .log-row .amt.plus { color: #2ed573; }
+    .log-row .amt.minus { color: #ff4757; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <a href="{% url 'alliance_detail' alliance.id %}" style="color: var(--text-muted); text-decoration: none; font-size: 13px;">← {{ alliance.name }}</a>
+        <h1 style="margin-top: 8px;">💰 Казна · {{ alliance.name }}</h1>
+    </div>
+
+    <div class="tre-grid">
+        <div class="panel">
+            <h2>Баланс</h2>
+            <div class="tre-balance">{{ alliance.treasury }} 💰</div>
+            <div class="tre-meta">Уровень альянса: {{ alliance.level }}</div>
+            <div class="tre-meta">Бонус к трафику: +{{ alliance.traffic_bonus_pct }}% · защита: +{{ alliance.defense_bonus }}</div>
+
+            <div class="form-row">
+                <input id="dep-amount" type="number" min="1" value="100" placeholder="Сумма взноса">
+                <button class="btn-primary-lg" onclick="deposit()">💸 Внести</button>
+            </div>
+            {% if member.role == 'leader' %}
+            <div class="form-row">
+                <input id="wd-amount" type="number" min="1" value="100" placeholder="Сумма вывода">
+                <button class="btn-ghost-lg" onclick="withdraw()">💸 Вывести</button>
+            </div>
+            <div class="form-row" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
+                <button class="btn-primary-lg" onclick="upgradeAlliance()">⭐ Апгрейд альянса ({{ upgrade_cost }} 💰)</button>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="panel">
+            <h2>История операций</h2>
+            {% if logs %}
+            {% for l in logs %}
+            <div class="log-row">
+                <div>
+                    <b>{{ l.get_kind_display }}</b>
+                    {% if l.profile %}· {{ l.profile.display_name }}{% endif %}
+                    {% if l.reason %}· {{ l.reason }}{% endif %}
+                    <div style="font-size: 11px; color: var(--text-muted);">{{ l.created_at|date:"d.m.Y H:i" }}</div>
+                </div>
+                <div class="amt {% if l.amount >= 0 %}plus{% else %}minus{% endif %}">
+                    {% if l.amount >= 0 %}+{% endif %}{{ l.amount }} 💰
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div style="color: var(--text-muted); font-size: 13px;">Операций ещё не было</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+const ALLIANCE_ID = {{ alliance.id }};
+function deposit() {
+    const fd = new FormData();
+    fd.append('amount', document.getElementById('dep-amount').value);
+    fetch(`/alliances/${ALLIANCE_ID}/treasury/deposit/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}, body: fd})
+        .then(r => r.json()).then(j => { if (j.ok) location.reload(); else toast(j.error || 'Ошибка'); });
+}
+function withdraw() {
+    const fd = new FormData();
+    fd.append('amount', document.getElementById('wd-amount').value);
+    fetch(`/alliances/${ALLIANCE_ID}/treasury/withdraw/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}, body: fd})
+        .then(r => r.json()).then(j => { if (j.ok) location.reload(); else toast(j.error || 'Ошибка'); });
+}
+function upgradeAlliance() {
+    if (!confirm('Улучшить альянс?')) return;
+    fetch(`/alliances/${ALLIANCE_ID}/treasury/upgrade/`, {method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}})
+        .then(r => r.json()).then(j => { if (j.ok) { toast('Уровень ' + j.level); setTimeout(() => location.reload(), 600); } else toast(j.error || 'Ошибка'); });
+}
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Редактор блоков · {{ site.title }}</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Playfair+Display:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+    :root {
+        --bg: #05060a; --panel: #0a0b10; --surface: #141722;
+        --accent: #6c5ce7; --text: #f1f2f6; --border: #2f3542;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+    .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .header h1 { font-size: 16px; color: var(--accent); }
+    .header-nav { display: flex; gap: 8px; align-items: center; }
+    .header-nav a { color: var(--text); text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); }
+    .header-nav a:hover { border-color: var(--accent); }
+    .btn-save { background: var(--accent); color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; font-family: inherit; font-size: 13px; }
+    .btn-save:hover { background: #8174f0; }
+    .btn-save.dirty { background: #f7b731; color: #000; }
+
+    .workspace { flex: 1; display: flex; overflow: hidden; }
+
+    .col-left { width: 240px; background: var(--panel); border-right: 1px solid var(--border); overflow-y: auto; }
+    .panel-tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--surface); }
+    .panel-tab { flex: 1; padding: 12px 8px; background: transparent; border: none; color: var(--text-muted, #a4b0be); font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid transparent; }
+    .panel-tab:hover { color: var(--text); }
+    .panel-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .panel-body { padding: 12px; }
+    .panel-body h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: #a4b0be; margin-bottom: 10px; font-weight: 700; }
+
+    .block-btn { padding: 10px 12px; margin-bottom: 6px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 8px; cursor: grab; font-size: 13px; color: var(--text); display: block; width: 100%; text-align: left; font-family: inherit; }
+    .block-btn:hover { border-color: var(--accent); background: rgba(108,92,231,0.08); }
+    .block-btn:active { cursor: grabbing; }
+
+    .col-center { flex: 1; background: #1c1f2b; overflow: auto; display: flex; flex-direction: column; }
+
+    .device-bar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; justify-content: center; gap: 8px; }
+    .device-btn { padding: 8px 16px; border-radius: 8px; background: transparent; border: 1px solid var(--border); color: var(--text-muted, #a4b0be); cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .device-btn:hover { color: var(--text); }
+    .device-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .canvas-wrap { flex: 1; overflow: auto; padding: 24px; display: flex; justify-content: center; }
+    .canvas-container { transition: all 0.3s; }
+    .canvas-container.device-desktop { max-width: 900px; width: 100%; }
+    .canvas-container.device-tablet { max-width: 768px; width: 100%; }
+    .canvas-container.device-mobile { max-width: 375px; width: 100%; }
+
+    .canvas-chrome { background: #32323e; border-radius: 12px 12px 0 0; padding: 10px 14px; display: flex; align-items: center; gap: 8px; }
+    .chrome-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .chrome-dot.red { background: #ff5f57; }
+    .chrome-dot.yellow { background: #febc2e; }
+    .chrome-dot.green { background: #28c840; }
+    .chrome-url { flex: 1; background: #1e1e28; border-radius: 12px; padding: 4px 12px; font-size: 11px; color: #888; font-family: 'Courier New', monospace; text-align: center; }
+
+    .canvas { width: 100%; min-height: 600px; background: {{ site.bg_color }}; border-radius: 0 0 12px 12px; padding: 24px; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
+
+    .block-item { position: relative; margin-bottom: 12px; padding: 12px; border-radius: 6px; border: 2px dashed transparent; transition: 0.15s; }
+    .block-item:hover { border-color: rgba(108,92,231,0.5); }
+    .block-item .block-delete { position: absolute; top: 6px; right: 6px; background: #ff4757; color: #fff; border: none; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-size: 14px; display: none; align-items: center; justify-content: center; z-index: 2; }
+    .block-item:hover .block-delete { display: flex; }
+
+    .empty-hint { text-align: center; padding: 60px 20px; color: #6b7280; font-size: 14px; }
+
+    .col-right { width: 260px; background: var(--panel); border-left: 1px solid var(--border); padding: 16px; overflow-y: auto; }
+    .col-right h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: #a4b0be; margin-bottom: 12px; font-weight: 700; }
+    .col-right label { display: block; font-size: 12px; color: #a4b0be; margin-top: 12px; margin-bottom: 4px; }
+    .col-right select { width: 100%; padding: 8px; background: #0a0b10; color: var(--text); border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; }
+</style>
+</head>
+<body>
+
+<div class="header">
+    <h1>✏️ Редактор · {{ site.title }}</h1>
+    <div class="header-nav">
+        <a href="{% url 'site_manage_id' site.id %}">📊 Дашборд</a>
+        <a href="{% url 'servers_list' %}">← К сайтам</a>
+        <a href="{% url 'player_site_page_id' player.id site.id %}" target="_blank">👁 Просмотр</a>
+        <button class="btn-save" id="btn-save" onclick="saveAll()">💾 Сохранить</button>
+    </div>
+</div>
+
+<div class="workspace">
+    <div class="col-left">
+        <div class="panel-tabs">
+            <button class="panel-tab active" onclick="switchPanel('blocks', this)">Блоки</button>
+            <button class="panel-tab" onclick="switchPanel('templates', this)">Шаблоны</button>
+        </div>
+
+        <div class="panel-body" id="panel-blocks">
+            <h3>Заголовки</h3>
+            <button class="block-btn" draggable="true" data-type="heading_huge">🔠 Заголовок огромный</button>
+            <button class="block-btn" draggable="true" data-type="heading_large">🔠 Заголовок большой</button>
+            <button class="block-btn" draggable="true" data-type="heading_medium">🔠 Заголовок средний</button>
+            <button class="block-btn" draggable="true" data-type="heading_center">🔠 Заголовок по центру</button>
+
+            <h3 style="margin-top: 20px;">Текст</h3>
+            <button class="block-btn" draggable="true" data-type="text_normal">📄 Текст</button>
+            <button class="block-btn" draggable="true" data-type="text_bold">📄 Текст жирный</button>
+            <button class="block-btn" draggable="true" data-type="text_italic">📄 Текст курсив</button>
+            <button class="block-btn" draggable="true" data-type="text_quote">📄 Цитата</button>
+
+            <h3 style="margin-top: 20px;">Кнопки</h3>
+            <button class="block-btn" draggable="true" data-type="btn_primary">🔘 Кнопка (заливка)</button>
+            <button class="block-btn" draggable="true" data-type="btn_outline">🔘 Кнопка (обводка)</button>
+            <button class="block-btn" draggable="true" data-type="btn_dark">🔘 Кнопка тёмная</button>
+            <button class="block-btn" draggable="true" data-type="btn_block">🔘 Кнопка во всю ширину</button>
+
+            <h3 style="margin-top: 20px;">Медиа</h3>
+            <button class="block-btn" draggable="true" data-type="image_full">🖼 Картинка (в ширину)</button>
+            <button class="block-btn" draggable="true" data-type="image_center">🖼 Картинка по центру</button>
+
+            <h3 style="margin-top: 20px;">Прочее</h3>
+            <button class="block-btn" draggable="true" data-type="divider_solid">━━ Разделитель</button>
+            <button class="block-btn" draggable="true" data-type="divider_dashed">┄┄ Пунктир</button>
+            <button class="block-btn" draggable="true" data-type="spacer">⬜ Отступ</button>
+        </div>
+
+        <div class="panel-body" id="panel-templates" style="display:none;">
+            <h3>Готовые шаблоны</h3>
+            <p style="color: var(--text-muted, #a4b0be); font-size: 12px; margin-bottom: 12px;">Применить шаблон полностью заменит текущее содержимое.</p>
+            <a href="{% url 'site_templates_list' %}" class="btn-save" style="display:block; text-align:center; text-decoration:none; margin-bottom: 8px;">📐 Все шаблоны</a>
+        </div>
+    </div>
+
+    <div class="col-center">
+        <div class="device-bar">
+            <button class="device-btn active" data-device="desktop" onclick="setDevice('desktop')">🖥 Desktop</button>
+            <button class="device-btn" data-device="tablet" onclick="setDevice('tablet')">📱 Tablet</button>
+            <button class="device-btn" data-device="mobile" onclick="setDevice('mobile')">📱 Mobile</button>
+        </div>
+        <div class="canvas-wrap">
+            <div class="canvas-container device-desktop" id="canvas-container">
+                <div class="canvas-chrome">
+                    <span class="chrome-dot red"></span>
+                    <span class="chrome-dot yellow"></span>
+                    <span class="chrome-dot green"></span>
+                    <span class="chrome-url">https://{{ site.domain_display }}/</span>
+                </div>
+                <div class="canvas" id="canvas" style="background: {{ site.bg_color }};">
+                    {% for b in blocks %}
+                    <div class="block-item" data-id="{{ b.id }}" data-type="{{ b.block_type }}" style="color: #333;">
+                        <button class="block-delete" onclick="deleteBlock(this)">✕</button>
+                        <div class="block-content" contenteditable="true">{{ b.content|safe }}</div>
+                    </div>
+                    {% endfor %}
+                    {% if not blocks %}
+                    <div class="empty-hint">Перетащите блок из левой панели сюда</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-right">
+        <h3>Настройки страницы</h3>
+        <label>Фон страницы</label>
+        <select id="bg-color" onchange="applyBg()">
+            <option value="#f8f9fa" {% if site.bg_color == '#f8f9fa' %}selected{% endif %}>Светло-серый</option>
+            <option value="#ffffff" {% if site.bg_color == '#ffffff' %}selected{% endif %}>Белый</option>
+            <option value="#f1f3f8" {% if site.bg_color == '#f1f3f8' %}selected{% endif %}>Кремовый</option>
+            <option value="#e8f4fd" {% if site.bg_color == '#e8f4fd' %}selected{% endif %}>Голубой</option>
+            <option value="#fef9e7" {% if site.bg_color == '#fef9e7' %}selected{% endif %}>Тёплый</option>
+            <option value="#f3e8ff" {% if site.bg_color == '#f3e8ff' %}selected{% endif %}>Лавандовый</option>
+            <option value="#e8f5e9" {% if site.bg_color == '#e8f5e9' %}selected{% endif %}>Мятный</option>
+            <option value="linear-gradient(135deg, #667eea, #764ba2)" {% if 'linear-gradient' in site.bg_color %}selected{% endif %}>Градиент синий</option>
+            <option value="linear-gradient(135deg, #f093fb, #f5576c)" {% if 'f093fb' in site.bg_color %}selected{% endif %}>Градиент розовый</option>
+        </select>
+
+        <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted, #a4b0be); line-height: 1.6;">
+            💡 <b>Совет:</b> переключайте устройство, чтобы увидеть, как сайт выглядит на разных экранах.
+        </div>
+    </div>
+</div>
+
+<script>
+// ==================== CLIENT-SIDE SANITIZER ====================
+// Дублирует серверный sanitize_html (views.py) — страховка на случай,
+// если пользователь вставит <script> через contenteditable.
+function sanitizeHtml(html) {
+    if (!html) return '';
+    try {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        doc.querySelectorAll('script, iframe, object, embed, form').forEach(el => el.remove());
+        doc.querySelectorAll('*').forEach(el => {
+            Array.from(el.attributes).forEach(attr => {
+                const name = attr.name.toLowerCase();
+                const value = attr.value.toLowerCase();
+                if (name.startsWith('on')) {
+                    el.removeAttribute(attr.name);
+                } else if ((name === 'href' || name === 'src' || name === 'xlink:href') && value.startsWith('javascript:')) {
+                    el.removeAttribute(attr.name);
+                } else if (name === 'style' && (value.includes('url(') || value.includes('expression(') || value.includes('@import'))) {
+                    el.removeAttribute(attr.name);
+                }
+            });
+        });
+        return doc.body.innerHTML;
+    } catch (e) {
+        return '';
+    }
+}
+
+const BLOCK_TEMPLATES = {
+    heading_huge: '<h1 style="font-size: 48px; font-weight: 800; margin: 0;">Большой заголовок</h1>',
+    heading_large: '<h2 style="font-size: 32px; font-weight: 700; margin: 0;">Средний заголовок</h2>',
+    heading_medium: '<h3 style="font-size: 24px; font-weight: 700; margin: 0;">Небольшой заголовок</h3>',
+    heading_center: '<h2 style="font-size: 32px; text-align: center; font-weight: 800; margin: 0;">Заголовок по центру</h2>',
+    text_normal: '<p style="font-size: 16px; line-height: 1.6; margin: 0;">Обычный текст. Замените его на свой.</p>',
+    text_bold: '<p style="font-size: 16px; font-weight: 700; line-height: 1.6; margin: 0;">Жирный текст.</p>',
+    text_italic: '<p style="font-size: 16px; font-style: italic; line-height: 1.6; margin: 0;">Курсивный текст.</p>',
+    text_quote: '<blockquote style="font-size: 18px; font-style: italic; border-left: 4px solid #6c5ce7; padding-left: 16px; margin: 0;">Цитата</blockquote>',
+    btn_primary: '<a href="#" style="display: inline-block; padding: 12px 24px; background: #6c5ce7; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 700;">Кнопка</a>',
+    btn_outline: '<a href="#" style="display: inline-block; padding: 12px 24px; border: 2px solid #6c5ce7; color: #6c5ce7; text-decoration: none; border-radius: 8px; font-weight: 700;">Кнопка</a>',
+    btn_dark: '<a href="#" style="display: inline-block; padding: 12px 24px; background: #111; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 700;">Кнопка</a>',
+    btn_block: '<a href="#" style="display: block; padding: 14px; background: #6c5ce7; color: #fff; text-align: center; text-decoration: none; border-radius: 8px; font-weight: 700;">Кнопка во всю ширину</a>',
+    image_full: '<div style="width: 100%; height: 200px; background: #e0e0e0; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #666;">🖼 Картинка</div>',
+    image_center: '<div style="max-width: 400px; height: 200px; margin: 0 auto; background: #e0e0e0; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #666;">🖼 Картинка</div>',
+    divider_solid: '<hr style="border: none; border-top: 2px solid #ddd; margin: 16px 0;">',
+    divider_dashed: '<hr style="border: none; border-top: 2px dashed #ddd; margin: 16px 0;">',
+    spacer: '<div style="height: 40px;"></div>',
+};
+
+const canvas = document.getElementById('canvas');
+const btnSave = document.getElementById('btn-save');
+
+document.querySelectorAll('.block-btn').forEach(btn => {
+    btn.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('block-type', btn.dataset.type);
+    });
+});
+canvas.addEventListener('dragover', e => e.preventDefault());
+canvas.addEventListener('drop', e => {
+    e.preventDefault();
+    const type = e.dataTransfer.getData('block-type');
+    if (!type) return;
+    addBlock(type);
+});
+
+function addBlock(type) {
+    const emptyHint = canvas.querySelector('.empty-hint');
+    if (emptyHint) emptyHint.remove();
+    const div = document.createElement('div');
+    div.className = 'block-item';
+    div.dataset.type = type;
+    div.dataset.id = '';
+    div.style.color = '#333';
+    div.innerHTML = `<button class="block-delete" onclick="deleteBlock(this)">✕</button>
+        <div class="block-content" contenteditable="true">${sanitizeHtml(BLOCK_TEMPLATES[type] || '')}</div>`;
+    canvas.appendChild(div);
+    canvas.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    markDirty();
+}
+
+function deleteBlock(btn) {
+    const block = btn.parentElement;
+    block.remove();
+    if (canvas.querySelectorAll('.block-item').length === 0) {
+        const hint = document.createElement('div');
+        hint.className = 'empty-hint';
+        hint.textContent = 'Перетащите блок из левой панели сюда';
+        canvas.appendChild(hint);
+    }
+    markDirty();
+}
+
+function applyBg() {
+    const color = document.getElementById('bg-color').value;
+    canvas.style.background = color;
+    markDirty();
+}
+
+function markDirty() {
+    btnSave.classList.add('dirty');
+    btnSave.textContent = '💾 Сохранить*';
+}
+
+canvas.addEventListener('input', markDirty);
+
+function setDevice(device) {
+    document.querySelectorAll('.device-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.device === device);
+    });
+    const container = document.getElementById('canvas-container');
+    container.className = 'canvas-container device-' + device;
+}
+
+function switchPanel(name, el) {
+    document.querySelectorAll('.panel-tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('panel-blocks').style.display = name === 'blocks' ? 'block' : 'none';
+    document.getElementById('panel-templates').style.display = name === 'templates' ? 'block' : 'none';
+}
+
+function saveAll() {
+    const bgColor = document.getElementById('bg-color').value;
+    const blocksData = [];
+    canvas.querySelectorAll('.block-item').forEach(el => {
+        blocksData.push({
+            id: el.dataset.id ? parseInt(el.dataset.id) : null,
+            type: el.dataset.type,
+            content: sanitizeHtml(el.querySelector('.block-content').innerHTML),
+        });
+    });
+    fetch('/site/{{ player.id }}/save/', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+        body: JSON.stringify({ site_id: {{ site.id }}, bg_color: bgColor, blocks: blocksData }),
+    }).then(r => r.json()).then(j => {
+        if (j.ok) {
+            toast('Сохранено!');
+            btnSave.classList.remove('dirty');
+            btnSave.textContent = '💾 Сохранить';
+        } else {
+            toast('Ошибка: ' + (j.error || '?'));
+        }
+    }).catch(e => toast('Ошибка сети: ' + e.message));
+}
+
+function toast(msg) {
+    const t = document.createElement('div');
+    t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1e1e2e;border:1px solid #2f3542;color:#fff;padding:12px 22px;border-radius:10px;font-size:14px;z-index:9999;';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 2500);
+}
+
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+</body>
+</html>

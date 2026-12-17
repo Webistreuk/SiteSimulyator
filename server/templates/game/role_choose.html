@@ -1,0 +1,181 @@
+{% extends 'game/base.html' %}
+{% block title %}Выбор роли{% endblock %}
+{% block extra_css %}
+<style>
+    .role-wrap { max-width: 1100px; margin: 0 auto; padding: 40px 20px; }
+    .role-head { text-align: center; margin-bottom: 32px; }
+    .role-head h1 { font-size: 32px; font-weight: 800; margin-bottom: 10px; }
+    .role-head p { color: var(--text-muted); font-size: 15px; }
+    .role-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .role-card {
+        background: var(--surface); border: 2px solid var(--border);
+        border-radius: 16px; padding: 28px 22px; text-align: center;
+        cursor: pointer; transition: 0.25s; position: relative;
+    }
+    .role-card:hover:not(.disabled):not(.current) {
+        border-color: var(--accent); transform: translateY(-4px);
+        box-shadow: 0 10px 30px rgba(108,92,231,0.25);
+    }
+    .role-card.selected { border-color: var(--accent); background: rgba(108,92,231,0.1); }
+    .role-card.disabled { opacity: 0.5; cursor: not-allowed; }
+    .role-card.current {
+        border-color: #2ed573; background: rgba(46,213,87,0.1);
+        cursor: default;
+    }
+    .role-card.current::before {
+        content: '✓ ВАША РОЛЬ';
+        position: absolute; top: 12px; right: 12px;
+        background: #2ed573; color: #062b16;
+        font-size: 10px; font-weight: 800; padding: 3px 8px;
+        border-radius: 6px; letter-spacing: 0.5px;
+    }
+    .role-card.disabled::after {
+        content: 'СКОРО'; position: absolute; top: 12px; right: 12px;
+        background: rgba(255,71,87,0.2); color: #ff4757;
+        font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px;
+        letter-spacing: 0.5px;
+    }
+    .role-icon { font-size: 56px; line-height: 1; margin-bottom: 12px; }
+    .role-name { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+    .role-desc { font-size: 13px; color: var(--text-muted); line-height: 1.5; min-height: 40px; }
+    .role-cta { margin-top: 16px; font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.8px; }
+    .role-card.disabled .role-cta { color: var(--text-muted); }
+    .role-card.current .role-cta { color: #2ed573; }
+
+    .cooldown-banner {
+        background: rgba(253,203,110,0.12); border: 1px solid #fdcb6e;
+        color: #fdcb6e; padding: 14px 20px; border-radius: 12px;
+        margin-bottom: 24px; text-align: center;
+        font-size: 14px; font-weight: 700;
+    }
+
+    .role-confirm {
+        margin-top: 32px; text-align: center;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 12px; padding: 24px;
+    }
+    .role-confirm p { margin-bottom: 16px; color: var(--text-muted); }
+    .btn-confirm {
+        background: var(--accent); color: #fff; border: none;
+        padding: 14px 32px; border-radius: 10px; font-weight: 800;
+        font-size: 15px; cursor: pointer; font-family: inherit;
+    }
+    .btn-confirm:hover { background: var(--accent-hover); }
+    .btn-confirm:disabled { opacity: 0.5; cursor: not-allowed; }
+    .back-link {
+        display: inline-block; margin-top: 24px;
+        color: var(--text-muted); text-decoration: none; font-size: 13px;
+    }
+    .back-link:hover { color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="role-wrap">
+    <div class="role-head">
+        <h1>🎮 Выбери свою роль</h1>
+        {% if current_role %}
+            <p>Текущая роль: <b>{{ profile.get_role_display }}</b>. Сменить можно раз в 24 часа.</p>
+        {% else %}
+            <p>Роль определяет стиль игры. Её можно сменить, но с кулдауном 24 часа.</p>
+        {% endif %}
+    </div>
+
+    {% if not can_change %}
+    <div class="cooldown-banner">
+        ⏳ Смена роли доступна через ~{{ cooldown_hours }} ч
+    </div>
+    {% endif %}
+
+    <div class="role-grid">
+        {% for r in roles %}
+        <div class="role-card {% if not r.enabled %}disabled{% endif %}{% if r.key == current_role %} current{% endif %}"
+             data-role="{{ r.key }}"
+             data-enabled="{{ r.enabled|yesno:'1,0' }}"
+             data-current="{{ r.key == current_role|yesno:'1,0' }}">
+            <div class="role-icon">{{ r.icon }}</div>
+            <div class="role-name">{{ r.name }}</div>
+            <div class="role-desc">{{ r.desc }}</div>
+            <div class="role-cta">
+                {% if r.key == current_role %}Ваша роль
+                {% elif r.enabled and can_change %}Выбрать
+                {% elif not r.enabled %}В разработке
+                {% else %}Недоступно{% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="role-confirm" id="confirm-box" style="display:none;">
+        <p>Сменить роль на <b id="confirm-name"></b>?<br>Это действие запустит кулдаун 24 часа.</p>
+        <button class="btn-confirm" id="btn-confirm" onclick="confirmRole()">Подтвердить</button>
+    </div>
+
+    {% if current_role %}
+    <div style="text-align: center;">
+        <a href="{% url 'map_page' %}" class="back-link">← Вернуться на карту</a>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+const CAN_CHANGE = {{ can_change|yesno:"true,false" }};
+const COOLDOWN_HOURS = {{ cooldown_hours|default:0 }};
+let selectedRole = null;
+let selectedName = '';
+
+document.querySelectorAll('.role-card').forEach(card => {
+    card.addEventListener('click', () => {
+        if (card.classList.contains('disabled')) {
+            toast('Эта роль пока в разработке');
+            return;
+        }
+        if (card.dataset.current === '1') {
+            toast('Это ваша текущая роль');
+            return;
+        }
+        if (!CAN_CHANGE) {
+            toast('Смена роли будет доступна через ~' + COOLDOWN_HOURS + ' ч');
+            return;
+        }
+        document.querySelectorAll('.role-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        selectedRole = card.dataset.role;
+        selectedName = card.querySelector('.role-name').textContent;
+        document.getElementById('confirm-name').textContent = selectedName;
+        document.getElementById('confirm-box').style.display = 'block';
+    });
+});
+
+async function confirmRole() {
+    if (!selectedRole) return;
+    const btn = document.getElementById('btn-confirm');
+    btn.disabled = true;
+    try {
+        const r = await fetch('/role/select/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'X-CSRFToken': getCookie('csrftoken'),
+            },
+            body: 'role=' + encodeURIComponent(selectedRole),
+        });
+        const j = await r.json();
+        if (j.ok) {
+            window.location.href = j.redirect || '/map/';
+        } else {
+            toast(j.error || 'Ошибка');
+            btn.disabled = false;
+        }
+    } catch (e) {
+        toast('Ошибка сети: ' + e.message);
+        btn.disabled = false;
+    }
+}
+
+function getCookie(name) {
+    const m = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return m ? decodeURIComponent(m[2]) : null;
+}
+</script>
+{% endblock %}

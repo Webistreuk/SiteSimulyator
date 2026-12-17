@@ -1,0 +1,118 @@
+{% extends 'game/base.html' %}
+{% block title %}Альянсы{% endblock %}
+{% block extra_css %}
+<style>
+    .alliance-card {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 14px; padding: 20px; margin-bottom: 12px;
+        display: flex; justify-content: space-between; align-items: center;
+        gap: 16px; flex-wrap: wrap;
+    }
+    .alliance-card.in-war { border-color: #ff4757; }
+    .alliance-card .name { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
+    .alliance-card .name .tag { color: var(--accent); font-size: 13px; margin-left: 6px; }
+    .alliance-card .desc { color: var(--text-muted); font-size: 13px; max-width: 500px; }
+    .alliance-card .meta { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+    .alliance-card .rating {
+        text-align: right; min-width: 120px;
+    }
+    .alliance-card .rating .value { font-size: 22px; font-weight: 800; color: var(--accent); }
+    .alliance-card .rating .lbl { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; }
+    .alliance-card .war-badge {
+        display: inline-block; background: rgba(255,71,87,0.15); color: #ff4757;
+        padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 800;
+        text-transform: uppercase; letter-spacing: 0.5px; margin-left: 6px;
+    }
+    .create-form { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; margin-bottom: 24px; }
+    .create-form h3 { font-size: 16px; font-weight: 800; margin-bottom: 16px; }
+    .create-form label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
+    .create-form input, .create-form textarea {
+        width: 100%; padding: 10px 14px; background: var(--bg);
+        border: 1px solid var(--border); border-radius: 8px;
+        color: var(--text-main); font-family: inherit; font-size: 14px;
+        margin-bottom: 12px;
+    }
+    .error-box {
+        background: rgba(255,71,87,0.15); border: 1px solid var(--danger);
+        color: var(--danger); padding: 12px 16px; border-radius: 10px;
+        margin-bottom: 16px; font-size: 14px; font-weight: 600;
+    }
+    .rating-legend {
+        font-size: 12px; color: var(--text-muted);
+        margin-bottom: 16px; padding: 8px 12px;
+        background: rgba(255,255,255,0.02); border-radius: 8px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-head">
+        <h1>⚔️ Альянсы</h1>
+        <div class="subtitle">Объединяйтесь с другими игроками</div>
+    </div>
+
+    {% if error %}
+    <div class="error-box">⚠️ {{ error }}</div>
+    {% endif %}
+
+    {% if my_alliance %}
+    <div style="background: rgba(108,92,231,0.1); border: 1px solid var(--accent); border-radius: 12px; padding: 18px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;">
+        <div>
+            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">Вы состоите в альянсе</div>
+            <div style="font-size: 18px; font-weight: 800;">⚔️ {{ my_alliance.name }} <span style="color: var(--accent); font-size: 14px;">{{ my_alliance.tag }}</span></div>
+        </div>
+        <a href="{% url 'alliance_detail' my_alliance.id %}" class="btn-primary-lg">Открыть →</a>
+    </div>
+    {% else %}
+
+    <div class="create-form">
+        <h3>➕ Создать альянс</h3>
+        <form method="post" action="{% url 'alliances_create' %}">
+            {% csrf_token %}
+            <label>Название</label>
+            <input name="name" maxlength="60" required placeholder="Например: Digital Dynasty">
+            <label>Тег (до 8 символов)</label>
+            <input name="tag" maxlength="8" placeholder="Например: DD">
+            <label>Описание</label>
+            <textarea name="description" rows="2" placeholder="Опишите альянс"></textarea>
+            <button type="submit" class="btn-primary-lg">Создать</button>
+        </form>
+    </div>
+    {% endif %}
+
+    <div>
+        <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 6px;">🏆 Рейтинг альянсов</h2>
+        <div class="rating-legend">
+            Рейтинг = суммарный трафик всех сайтов участников. Чем больше — тем сильнее альянс.
+        </div>
+        {% for a in alliances %}
+        <div class="alliance-card {% if a.id in war_by_alliance %}in-war{% endif %}">
+            <div style="flex: 1;">
+                <div class="name">
+                    {% if forloop.counter == 1 %}🥇{% elif forloop.counter == 2 %}🥈{% elif forloop.counter == 3 %}🥉{% else %}#{{ forloop.counter }}{% endif %}
+                    ⚔️ {{ a.name }}<span class="tag">{{ a.tag }}</span>
+                    {% if a.id in war_by_alliance %}<span class="war-badge">В войне</span>{% endif %}
+                </div>
+                {% if a.description %}
+                <div class="desc">{{ a.description }}</div>
+                {% endif %}
+                <div class="meta">
+                    👑 Лидер: {{ a.leader.display_name }} · 👥 {{ a.member_count }} / {{ a.max_members }}
+                </div>
+            </div>
+            <div class="rating">
+                <div class="value">{{ a.rating }}</div>
+                <div class="lbl">Рейтинг</div>
+            </div>
+            <a href="{% url 'alliance_detail' a.id %}" class="btn-ghost-lg">Подробнее →</a>
+        </div>
+        {% empty %}
+        <div style="text-align: center; padding: 60px 20px; color: var(--text-muted);">
+            <div style="font-size: 56px; opacity: 0.3; margin-bottom: 12px;">⚔️</div>
+            <div>Пока нет ни одного альянса. Создайте первый!</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

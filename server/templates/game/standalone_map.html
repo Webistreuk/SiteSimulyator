@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Карта</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #0a0b10;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        canvas {
+            border: 2px solid #6c5ce7;
+            border-radius: 8px;
+            box-shadow: 0 0 50px rgba(108, 92, 231, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas" width="1000" height="700"></canvas>
+
+    <script>
+        // Ждем загрузки
+        window.onload = function() {
+            console.log("Скрипт стартовал");
+            
+            var canvas = document.getElementById('game-canvas');
+            var ctx = canvas.getContext('2d');
+            
+            var TILE_W = 80;
+            var TILE_H = 40;
+            var centerX = 500; // Половина ширины
+            var centerY = 350; // Половина высоты
+
+            // Заливаем фон
+            ctx.fillStyle = '#0a0b10';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Сдвигаем
+            ctx.save();
+            ctx.translate(centerX, centerY - 100);
+
+            // Рисуем сетку 10х10
+            for (var x = 0; x < 10; x++) {
+                for (var y = 0; y < 10; y++) {
+                    var sx = (x - y) * (TILE_W / 2);
+                    var sy = (x + y) * (TILE_H / 2);
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(sx, sy);
+                    ctx.lineTo(sx + TILE_W / 2, sy + TILE_H / 2);
+                    ctx.lineTo(sx, sy + TILE_H);
+                    ctx.lineTo(sx - TILE_W / 2, sy + TILE_H / 2);
+                    ctx.closePath();
+                    
+                    ctx.fillStyle = '#141722';
+                    ctx.fill();
+                    ctx.strokeStyle = '#2f3542';
+                    ctx.stroke();
+                }
+            }
+
+            // Рисуем куб
+            var x = 0;
+            var y = 0;
+            var sx = (x - y) * (TILE_W / 2);
+            var sy = (x + y) * (TILE_H / 2);
+            var height = 100;
+
+            // Левая грань
+            ctx.beginPath();
+            ctx.moveTo(sx - TILE_W / 2, sy + TILE_H / 2);
+            ctx.lineTo(sx, sy + TILE_H);
+            ctx.lineTo(sx, sy + TILE_H - height);
+            ctx.lineTo(sx - TILE_W / 2, sy + TILE_H / 2 - height);
+            ctx.closePath();
+            ctx.fillStyle = '#6c5ce7';
+            ctx.fill();
+            ctx.stroke();
+
+            // Правая грань
+            ctx.beginPath();
+            ctx.moveTo(sx + TILE_W / 2, sy + TILE_H / 2);
+            ctx.lineTo(sx, sy + TILE_H);
+            ctx.lineTo(sx, sy + TILE_H - height);
+            ctx.lineTo(sx + TILE_W / 2, sy + TILE_H / 2 - height);
+            ctx.closePath();
+            ctx.fillStyle = '#4a3e9e';
+            ctx.fill();
+            ctx.stroke();
+
+            // Крыша
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - height);
+            ctx.lineTo(sx + TILE_W / 2, sy + TILE_H / 2 - height);
+            ctx.lineTo(sx, sy + TILE_H - height);
+            ctx.lineTo(sx - TILE_W / 2, sy + TILE_H / 2 - height);
+            ctx.closePath();
+            ctx.fillStyle = '#8174f0';
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+            
+            console.log("Куб нарисован");
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,198 @@
+{% extends "game/base.html" %}
+{% block title %}Новый лот{% endblock %}
+{% block extra_css %}
+<style>
+    .create-wrap { max-width: 720px; margin: 0 auto; }
+    .form-panel {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 14px; padding: 28px;
+    }
+    .form-row { margin-bottom: 18px; }
+    .form-row label {
+        display: block; font-size: 13px; font-weight: 600;
+        margin-bottom: 8px; color: var(--text-muted);
+    }
+    .form-row input, .form-row select, .form-row textarea {
+        width: 100%; padding: 12px 14px; background: var(--bg);
+        color: var(--text-main); border: 1px solid var(--border);
+        border-radius: 10px; font-size: 14px; font-family: inherit;
+    }
+    .form-row input:focus, .form-row select:focus, .form-row textarea:focus {
+        outline: none; border-color: var(--accent);
+    }
+    .form-row textarea { min-height: 80px; resize: vertical; }
+
+    .kind-tabs {
+        display: grid; grid-template-columns: repeat(5, 1fr);
+        gap: 8px;
+    }
+    @media (max-width: 640px) { .kind-tabs { grid-template-columns: repeat(2, 1fr); } }
+    .kind-tab {
+        padding: 14px 8px; background: var(--bg);
+        border: 2px solid var(--border); border-radius: 12px;
+        text-align: center; cursor: pointer; transition: 0.2s;
+    }
+    .kind-tab:hover { border-color: var(--accent); }
+    .kind-tab.selected { border-color: var(--accent); background: rgba(108,92,231,0.12); }
+    .kind-tab.disabled { opacity: 0.35; cursor: not-allowed; }
+    .kind-tab .icon { font-size: 26px; line-height: 1; }
+    .kind-tab .label { font-size: 12px; margin-top: 6px; font-weight: 700; }
+
+    .error-box {
+        background: rgba(255,71,87,0.15); border: 1px solid var(--danger);
+        color: var(--danger); padding: 12px 16px; border-radius: 10px;
+        margin-bottom: 20px; font-size: 14px; font-weight: 600;
+    }
+    .hint { color: var(--text-muted); font-size: 12px; margin-top: 6px; line-height: 1.5; }
+    .hint a { color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="create-wrap">
+        <div class="page-head">
+            <h1>📦 Новый лот</h1>
+            <div class="subtitle">Выставьте что-то на продажу или закажите взлом</div>
+        </div>
+
+        {% if error %}
+        <div class="error-box">⚠️ {{ error }}</div>
+        {% endif %}
+
+        <div class="form-panel">
+            <form method="post" id="listing-form">
+                {% csrf_token %}
+                <input type="hidden" name="kind" id="kind-input" value="{{ kind|default:'design' }}">
+
+                <div class="form-row">
+                    <label>Что выставляем?</label>
+                    <div class="kind-tabs">
+                        <div class="kind-tab" data-kind="design" onclick="pickKind('design')">
+                            <div class="icon">🎨</div>
+                            <div class="label">Дизайн</div>
+                        </div>
+                        <div class="kind-tab {% if not can_sell_site %}disabled{% endif %}" data-kind="site" onclick="pickKind('site')">
+                            <div class="icon">🌐</div>
+                            <div class="label">Сайт</div>
+                        </div>
+                        <div class="kind-tab" data-kind="marketing" onclick="pickKind('marketing')">
+                            <div class="icon">📈</div>
+                            <div class="label">Маркетинг</div>
+                        </div>
+                        <div class="kind-tab" data-kind="law" onclick="pickKind('law')">
+                            <div class="icon">⚖️</div>
+                            <div class="label">Юрист</div>
+                        </div>
+                        <div class="kind-tab" data-kind="hack" onclick="pickKind('hack')">
+                            <div class="icon">🕶️</div>
+                            <div class="label">Взлом</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-row" id="row-design" style="display:none;">
+                    <label>Какой дизайн?</label>
+                    {% if my_designs %}
+                    <select name="design_id">
+                        {% for d in my_designs %}
+                        <option value="{{ d.id }}">{{ d.title }} ({{ d.style }}, кач. {{ d.quality }})</option>
+                        {% endfor %}
+                    </select>
+                    {% else %}
+                    <div class="hint">У вас нет дизайнов. <a href="{% url 'designer_studio' %}">Создайте в студии →</a></div>
+                    {% endif %}
+                </div>
+
+                <div class="form-row" id="row-site" style="display:none;">
+                    <label>Какой сайт продаём?</label>
+                    {% if my_sites %}
+                    <select name="site_id">
+                        {% for s in my_sites %}
+                        <option value="{{ s.id }}" {% if preferred_site_id and s.id|stringformat:"s" == preferred_site_id %}selected{% endif %}>
+                            {{ s.title }}{% if s.is_current %} ⭐{% endif %} (трафик: {{ s.traffic }}, защита: {{ s.effective_defense }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <div class="hint">
+                        ⚠️ Нельзя продать единственный сайт — у вас должно остаться хотя бы один.
+                        {% if profile.sites.count == 1 %}У вас сейчас только один сайт, продажа недоступна.{% endif %}
+                    </div>
+                    {% else %}
+                    <div class="hint">У вас нет сайтов</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-row" id="row-hack" style="display:none;">
+                    <label>Цель взлома</label>
+                    <select name="target_site">
+                        {% for s in target_sites %}
+                        <option value="{{ s.id }}">{{ s.player.display_name }} — {{ s.title }} (защита: {{ s.effective_defense }}, трафик: {{ s.traffic }})</option>
+                        {% empty %}
+                        <option value="">Нет доступных сайтов</option>
+                        {% endfor %}
+                    </select>
+                    <div class="hint">Награда списывается с вас сразу (эскроу). При провале хакера — возврат + штраф.</div>
+                </div>
+
+                <div class="form-row" id="row-title">
+                    <label>Название лота</label>
+                    <input name="title" id="title-input" placeholder="Например: Сайт для кофейни" maxlength="160" required>
+                </div>
+
+                <div class="form-row" id="row-description">
+                    <label>Описание (опционально)</label>
+                    <textarea name="description" placeholder="Кратко о том, что продаёте"></textarea>
+                </div>
+
+                <div class="form-row" id="row-price">
+                    <label id="price-label">Цена (монеты)</label>
+                    <input name="price" id="price-input" type="number" value="100" min="1" required>
+                    <div class="hint" id="price-hint"></div>
+                </div>
+
+                <div class="form-row" id="row-penalty" style="display:none;">
+                    <label>Штраф при провале (монеты)</label>
+                    <input name="penalty" id="penalty-input" type="number" value="50" min="1">
+                    <div class="hint">Сколько заплатит хакер, если провалит задание. Получите вы как компенсацию.</div>
+                </div>
+
+                <button type="submit" class="btn-primary-lg" style="width:100%; justify-content:center; margin-top:8px;">
+                    📤 Выставить на рынок
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const CAN_SELL_SITE = {{ can_sell_site|yesno:"true,false" }};
+const KIND_CONFIG = {
+    design: { show: ['row-design'], priceLabel: 'Цена (монеты)', priceHint: 'Сколько хотите получить за дизайн', titlePlaceholder: 'Например: Лендинг для кофейни' },
+    site: { show: ['row-site'], priceLabel: 'Цена (монеты)', priceHint: 'Сколько хотите получить за сайт', titlePlaceholder: 'Например: Готовый сайт кофейни' },
+    marketing: { show: [], priceLabel: 'Цена услуги (монеты)', priceHint: 'Сколько берёте за услугу', titlePlaceholder: 'Например: Реклама в соцсетях' },
+    law: { show: [], priceLabel: 'Цена услуги (монеты)', priceHint: 'Сколько берёте за услугу', titlePlaceholder: 'Например: Защита авторских прав' },
+    hack: { show: ['row-hack', 'row-penalty'], priceLabel: 'Награда хакеру (монеты)', priceHint: 'Сколько получит хакер за успех. Списывается с вас сразу (эскроу)', titlePlaceholder: 'Например: Взломать сайт конкурента' },
+};
+
+function pickKind(kind) {
+    if (kind === 'site' && !CAN_SELL_SITE) {
+        toast('Нельзя продать единственный сайт');
+        return;
+    }
+    document.getElementById('kind-input').value = kind;
+    document.querySelectorAll('.kind-tab').forEach(t => {
+        t.classList.toggle('selected', t.dataset.kind === kind);
+    });
+    const cfg = KIND_CONFIG[kind];
+    ['row-design', 'row-site', 'row-hack', 'row-penalty'].forEach(id => {
+        document.getElementById(id).style.display = cfg.show.includes(id) ? 'block' : 'none';
+    });
+    document.getElementById('price-label').textContent = cfg.priceLabel;
+    document.getElementById('price-hint').textContent = cfg.priceHint;
+    document.getElementById('title-input').placeholder = cfg.titlePlaceholder;
+}
+
+pickKind('{{ kind|default:"design" }}');
+</script>
+{% endblock %}

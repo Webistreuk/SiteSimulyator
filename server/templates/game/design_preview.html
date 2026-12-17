@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Предпросмотр · {{ design.title }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #05060a; --panel: #141722; --text: #f1f2f6; --border: #2f3542; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; }
+        .topbar { background: var(--panel); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .topbar a { color: var(--text); text-decoration: none; font-weight: 600; font-size: 13px; padding: 6px 12px; border-radius: 6px; border: 1px solid transparent; transition: 0.2s; }
+        .topbar a:hover { background: rgba(255,255,255,0.06); color: var(--accent, #8174f0); }
+        .topbar a.primary { border-color: var(--border); }
+        .meta { color: #a4b0be; font-size: 13px; }
+        .meta b { color: var(--text); }
+        .frame { flex: 1; background: #fff; }
+        iframe { width: 100%; height: 100%; border: none; display: block; }
+        .deny { padding: 40px; text-align: center; color: #ff4757; font-size: 16px; }
+        .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-left: 8px; }
+        .badge { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+        .badge.listed { background: rgba(46,213,115,0.15); color: #2ed573; }
+        .badge.sold { background: rgba(108,92,231,0.15); color: #a29bfe; }
+        .badge.draft { background: rgba(164,176,190,0.15); color: #a4b0be; }
+        .nav-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <nav class="nav-row">
+            <a href="{% url 'map_page' %}">🗺 Карта</a>
+            <a href="{% url 'works' %}">📁 Работы</a>
+            <a href="{% url 'market' %}">🛒 Рынок</a>
+        </nav>
+        <span class="meta">
+            <b>{{ design.title }}</b> · {{ design.style }} · качество {{ design.quality }} · автор {{ design.author.display_name }}
+            <span class="badges">
+                {% if design.is_sold %}<span class="badge sold">Продан</span>
+                {% elif design.is_listed %}<span class="badge listed">На рынке</span>
+                {% else %}<span class="badge draft">Черновик</span>{% endif %}
+            </span>
+        </span>
+        {% if allowed %}
+        <a href="{% url 'design_raw' design.id %}" target="_blank" class="primary">Открыть в новой вкладке ↗</a>
+        {% endif %}
+    </div>
+    {% if allowed %}
+    <div class="frame">
+        {# sandbox="allow-scripts" без allow-same-origin: скрипты в уникальном origin, не имеют доступа к cookies родителя. #}
+        <iframe src="{% url 'design_raw' design.id %}" sandbox="allow-scripts"></iframe>
+    </div>
+    {% else %}
+    <div class="deny">Дизайн не выставлен на рынок и не принадлежит вам.</div>
+    {% endif %}
+</body>
+</html>
